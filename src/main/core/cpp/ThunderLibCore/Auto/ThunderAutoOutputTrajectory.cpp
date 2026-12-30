@@ -779,11 +779,15 @@ static void CalculateTimes(const ThunderAutoTrajectorySkeletonSettings& settings
                            ThunderAutoOutputTrajectory& output) {
   const size_t numPoints = output.points.size();
 
-  wpi::units::meter_t lastDistance = 0.0_m;
-  wpi::units::meters_per_second_t lastLinearVelocity = 0.0_mps;
+  // The trajectory starts at the first point, which can already have a velocity if the first waypoint has a
+  // velocity override.
+  output.points.front().time = 0.0_s;
+
+  wpi::units::meter_t lastDistance = output.points.front().distance;
+  wpi::units::meters_per_second_t lastLinearVelocity = output.points.front().linearVelocity;
   wpi::units::second_t lastTime = 0.0_s;
 
-  for (size_t i = 0; i < numPoints; ++i) {
+  for (size_t i = 1; i < numPoints; ++i) {
     ThunderAutoOutputTrajectoryPoint& point = output.points[i];
 
     wpi::units::meter_t currentDistance = point.distance;

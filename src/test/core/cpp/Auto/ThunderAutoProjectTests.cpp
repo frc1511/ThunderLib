@@ -322,6 +322,54 @@ TEST_CASE("ThunderAutoProjectTests.SaveAndLoad", "[ThunderAutoProjectTests]") {
   CHECK(loadedProject->state() == state);
 }
 
+TEST_CASE("ThunderAutoProjectTests.SaveAndLoadSettings", "[ThunderAutoProjectTests]") {
+  const std::filesystem::path directory = GetTestOutputPath() / "ProjectTests_SaveAndLoadSettings";
+  std::filesystem::create_directory(directory);
+
+  // Everything is different from the default.
+  ThunderAutoProjectSettings settings;
+  settings.setProjectPath(directory / "test.thunderauto");
+  settings.fieldImage = ThunderAutoFieldImage(ThunderAutoBuiltinFieldImage::FIELD_2023);
+  settings.robotSize = Measurement2d(0.7_m, 0.9_m);
+  settings.robotCornerRadius = 0.05_m;
+  settings.autoSave = true;
+  settings.autoCSVExport = true;
+
+  REQUIRE_NOTHROW(SaveThunderAutoProject(settings, ThunderAutoProjectState()));
+
+  std::unique_ptr<ThunderAutoProject> project;
+  REQUIRE_NOTHROW(project = LoadThunderAutoProject(settings.projectPath));
+  REQUIRE(project != nullptr);
+
+  CHECK(project->settings().autoSave);
+  CHECK(project->settings().autoCSVExport);
+  CHECK(project->settings() == settings);
+}
+
+/**
+ * The image isn't needed for anything except displaying the field, and usually doesn't exist on the robot.
+ */
+TEST_CASE("ThunderAutoProjectTests.LoadWithMissingFieldImage", "[ThunderAutoProjectTests]") {
+  const std::filesystem::path directory = GetTestOutputPath() / "ProjectTests_MissingFieldImage";
+  std::filesystem::create_directory(directory);
+
+  ThunderAutoProjectSettings settings;
+  settings.setProjectPath(directory / "test.thunderauto");
+  settings.fieldImage = ThunderAutoFieldImage(directory / "missing.png", Vec2(0.1, 0.2), Vec2(0.8, 0.9),
+                                              Measurement2d(16_m, 8_m));
+
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+  REQUIRE_NOTHROW(SaveThunderAutoProject(settings, state));
+
+  std::unique_ptr<ThunderAutoProject> project;
+  REQUIRE_NOTHROW(project = LoadThunderAutoProject(settings.projectPath));
+  REQUIRE(project != nullptr);
+
+  CHECK(project->settings() == settings);
+  CHECK(project->state() == state);
+}
+
 static std::string ReadFile(const std::filesystem::path& path) {
   std::ifstream file(path);
   return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());

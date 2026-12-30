@@ -229,3 +229,30 @@ TEST_CASE("ThunderAutoBuildOutputTrajectoryTests.BuildSimpleTrajectory",
                WithinAbs(180, DOUBLE_TOLERANCE));  // -180 or +180, they're the same
   }
 }
+
+/**
+ * A trajectory can start and end while the robot is moving.
+ */
+TEST_CASE("ThunderAutoBuildOutputTrajectoryTests.StartAndEndVelocityOverrides",
+          "[ThunderAutoBuildOutputTrajectoryTests]") {
+  using Waypoint = ThunderAutoTrajectorySkeletonWaypoint;
+
+  // The robot moves 4 meters at a constant velocity of 2 m/s.
+  ThunderAutoTrajectorySkeleton skeleton;
+  for (const wpi::units::meter_t x : {1_m, 5_m}) {
+    Waypoint waypoint(Point2d(x, 3_m), CanonicalAngle(0_deg), Waypoint::HeadingWeights(1.0, 1.0));
+    waypoint.setMaxVelocityOverride(2_mps);
+    skeleton.appendPoint(waypoint);
+  }
+  skeleton.settings().maxLinearVelocity = 2_mps;
+
+  for (const auto& settings : {kPreviewOutputTrajectorySettings, kHighResOutputTrajectorySettings}) {
+    const auto trajectory = BuildThunderAutoOutputTrajectory(skeleton, settings);
+    REQUIRE(trajectory != nullptr);
+
+    CHECK(trajectory->points.front().time == 0_s);
+    CHECK_THAT(trajectory->points.front().linearVelocity.value(), WithinAbs(2.0, 1e-9));
+    CHECK_THAT(trajectory->points.back().linearVelocity.value(), WithinAbs(2.0, 1e-9));
+    CHECK_THAT(trajectory->totalTime.value(), WithinAbs(2.0, 1e-3));
+  }
+}

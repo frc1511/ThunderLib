@@ -156,10 +156,8 @@ void ThunderAutoFieldImage::fromJson(const nlohmann::json& json,
       imageString.replace(0, strlen(kProjectDirPlaceholder), projectDirectory.string());
     }
 
-    if (!std::filesystem::exists(imageString)) {
-      throw RuntimeError::Construct("Custom field image file does not exist: {}", imageString);
-    }
-
+    // The image might not exist, but that only matters for displaying the field. The rest of the project can
+    // still be used, especially on the robot.
     *this = ThunderAutoFieldImage(imageString, imageRect, fieldSize);
 
   } else {

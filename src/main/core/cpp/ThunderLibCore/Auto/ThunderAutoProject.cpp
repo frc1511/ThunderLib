@@ -334,7 +334,7 @@ void ThunderAutoProjectSettings::fromJsonCurrentVersion(const nlohmann::json& js
   }
 
   autoSave = json.value("auto_save", false);
-  autoCSVExport = json.value("auto_csv_export", false);
+  autoCSVExport = json.value("auto_export", false);
 
   json.at("csv_export_props").get_to(csvExportProps);
 }

@@ -3,6 +3,9 @@
 #include <ThunderLibCore/Auto/ThunderAutoOutputTrajectory.hpp>
 #include <ThunderLibCore/Math.hpp>
 #include <gcem.hpp>
+#include <algorithm>
+#include <type_traits>
+#include <utility>
 
 namespace thunder::core {
 
@@ -449,45 +452,6 @@ const ThunderAutoTrajectoryRotation& ThunderAutoTrajectorySkeleton::getRotation(
 }
 
 void ThunderAutoTrajectorySkeleton::reverseDirection() {
-  struct RotationAtCoordinate {
-    wpi::units::meter_t newDistance;
-    CanonicalAngle rotation;
-  };
-
-  struct ActionAtCoordinate {
-    wpi::units::meter_t newDistance;
-    std::string action;
-  };
-
-  std::vector<RotationAtCoordinate> rotations;
-  std::vector<ActionAtCoordinate> actions;
-
-  // Get coordinates of trajectory rotations and actions
-
-  std::unique_ptr<ThunderAutoPartialOutputTrajectory> builtTrajectory =
-      BuildThunderAutoPartialOutputTrajectory(*this, kPreviewOutputTrajectorySettings);
-  ThunderLibCoreAssert(builtTrajectory != nullptr);
-  ThunderLibCoreAssert(!builtTrajectory->points.empty());
-
-  const wpi::units::meter_t originalTrajectoryDistance = builtTrajectory->totalDistance;
-
-  for (const auto& [position, rotation] : m_rotations) {
-    size_t pointIndex = builtTrajectory->trajectoryPositionToPointIndex(position);
-    ThunderLibCoreAssert(pointIndex < builtTrajectory->points.size());
-    wpi::units::meter_t distance = builtTrajectory->points[pointIndex].distance;
-    rotations.push_back(RotationAtCoordinate{originalTrajectoryDistance - distance, rotation.angle});
-  }
-
-  for (const auto& [position, action] : m_actions) {
-    size_t pointIndex = builtTrajectory->trajectoryPositionToPointIndex(position);
-    ThunderLibCoreAssert(pointIndex < builtTrajectory->points.size());
-    wpi::units::meter_t distance = builtTrajectory->points[pointIndex].distance;
-    actions.push_back(ActionAtCoordinate{originalTrajectoryDistance - distance, action.action});
-  }
-
-  m_rotations.clear();
-  m_actions.clear();
-
   // Reverse order of waypoints
 
   std::reverse(m_points.begin(), m_points.end());
@@ -502,52 +466,26 @@ void ThunderAutoTrajectorySkeleton::reverseDirection() {
     waypoint.setHeadingControlPoints(newHeadingControlPoints);
   }
 
-  builtTrajectory = BuildThunderAutoPartialOutputTrajectory(*this, kPreviewOutputTrajectorySettings);
+  // Reverse positions of rotations and actions. The path keeps the same shape, so this doesn't change where
+  // they are on the field.
 
-  const wpi::units::meter_t newTrajectoryDistance = builtTrajectory->totalDistance;
+  const double endPosition = m_points.empty() ? 0.0 : static_cast<double>(m_points.size() - 1);
 
-  if (!DoubleEquals(newTrajectoryDistance.value(), originalTrajectoryDistance.value(), 1e-3)) {
-    throw LogicError::Construct(
-        "Trajectory of different length after reversing direction: original length: {}, new length: {}",
-        originalTrajectoryDistance.value(), newTrajectoryDistance.value());
-  }
-
-  auto findClosestPoint = [&](wpi::units::meter_t distance) {
-    auto closestPointIt =
-        std::lower_bound(builtTrajectory->points.begin(), builtTrajectory->points.end(), distance,
-                         [](const ThunderAutoPartialOutputTrajectoryPoint& point,
-                            const wpi::units::meter_t& distance) { return point.distance < distance; });
-    return closestPointIt;
+  auto reversePositions = [endPosition](auto& items) {
+    std::remove_reference_t<decltype(items)> reversedItems;
+    for (const auto& [position, item] : items) {
+      reversedItems.add(std::max(endPosition - position, 0.0), item);
+    }
+    items = reversedItems;
   };
+  reversePositions(m_rotations);
+  reversePositions(m_actions);
 
-  for (const auto& [distance, angle] : rotations) {
-    auto closestPointIt = findClosestPoint(distance);
-    ThunderLibCoreAssert(closestPointIt != builtTrajectory->points.end());
-
-    size_t closestPointIndex = closestPointIt - builtTrajectory->points.begin();
-    ThunderAutoTrajectoryPosition rotationPosition =
-        builtTrajectory->pointIndexToTrajectoryPosition(closestPointIndex);
-
-    ThunderAutoTrajectoryRotation newRotation(angle);
-
-    m_rotations.add(rotationPosition, newRotation);
-  }
-
-  for (const auto& [distance, action] : actions) {
-    auto closestPointIt = findClosestPoint(distance);
-    ThunderLibCoreAssert(closestPointIt != builtTrajectory->points.end());
-
-    size_t closestPointIndex = closestPointIt - builtTrajectory->points.begin();
-    ThunderAutoTrajectoryPosition actionPosition =
-        builtTrajectory->pointIndexToTrajectoryPosition(closestPointIndex);
-
-    ThunderAutoTrajectoryAction newAction(action);
-
-    m_actions.add(actionPosition, newAction);
-  }
+  // Swap everything that belongs to the start and end
 
   std::swap(m_startAction, m_endAction);
   std::swap(m_startRotation, m_endRotation);
+  std::swap(m_startBehaviorLink, m_endBehaviorLink);
 }
 
 void ThunderAutoTrajectorySkeleton::separateRotations(
