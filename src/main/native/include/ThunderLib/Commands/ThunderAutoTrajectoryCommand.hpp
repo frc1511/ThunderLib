@@ -95,6 +95,7 @@ class ThunderAutoTrajectoryCommand
   void resumeFollowTrajectory();
   void executeFollowTrajectory();
   void endFollowTrajectory(bool interrupted);
+  void cancelRunningActions();
 
   void beginStopped();
   void executeStopped();

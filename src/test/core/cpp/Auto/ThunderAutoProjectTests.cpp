@@ -1,6 +1,16 @@
 #include <ThunderLibCoreTests/ThunderLibCoreTests.hpp>
 
 #include <ThunderLibCore/Auto/ThunderAutoProject.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#ifndef _WIN32
+#include <sys/resource.h>
+#include <csignal>
+#endif
 
 using namespace thunder::core;
 using Catch::Matchers::WithinAbs;
@@ -218,6 +228,139 @@ TEST_CASE("ThunderAutoProjectTests.SaveAndLoad", "[ThunderAutoProjectTests]") {
   CHECK(loadedProject->settings() == settings);
   CHECK(loadedProject->state() == state);
 }
+
+static std::string ReadFile(const std::filesystem::path& path) {
+  std::ifstream file(path);
+  return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+
+static ThunderAutoProjectSettings CreateSettingsForSaving(const std::string& directoryName) {
+  const std::filesystem::path directory = GetTestOutputPath() / directoryName;
+  std::filesystem::create_directory(directory);
+
+  ThunderAutoProjectSettings settings;
+  settings.setProjectPath(directory / "test.thunderauto");
+  settings.fieldImage = ThunderAutoFieldImage(ThunderAutoBuiltinFieldImage::FIELD_2025);
+  return settings;
+}
+
+static size_t CountFiles(const std::filesystem::path& directory) {
+  return std::distance(std::filesystem::directory_iterator(directory), std::filesystem::directory_iterator());
+}
+
+TEST_CASE("ThunderAutoProjectTests.SaveReplacesExistingFile", "[ThunderAutoProjectTests]") {
+  const ThunderAutoProjectSettings settings = CreateSettingsForSaving("ProjectTests_SaveReplaces");
+
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+  SaveThunderAutoProject(settings, state);
+
+  state.addAction("action4", ThunderAutoAction(ThunderAutoActionType::COMMAND));
+  SaveThunderAutoProject(settings, state);
+
+  CHECK(LoadThunderAutoProject(settings.projectPath)->state() == state);
+  CHECK(CountFiles(settings.projectPath.parent_path()) == 1);
+}
+
+TEST_CASE("ThunderAutoProjectTests.SaveKeepsFileWhenContentsAreInvalid", "[ThunderAutoProjectTests]") {
+  const ThunderAutoProjectSettings settings = CreateSettingsForSaving("ProjectTests_SaveInvalid");
+
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+  SaveThunderAutoProject(settings, state);
+  const std::string originalContents = ReadFile(settings.projectPath);
+
+  // Not valid UTF-8, so it can't be converted to JSON.
+  state.addAction("\xff", ThunderAutoAction(ThunderAutoActionType::COMMAND));
+  CHECK_THROWS(SaveThunderAutoProject(settings, state));
+
+  CHECK(ReadFile(settings.projectPath) == originalContents);
+}
+
+TEST_CASE("ThunderAutoProjectTests.SaveToMissingDirectoryThrows", "[ThunderAutoProjectTests]") {
+  ThunderAutoProjectSettings settings;
+  settings.setProjectPath(GetTestOutputPath() / "DoesNotExist" / "test.thunderauto");
+  settings.fieldImage = ThunderAutoFieldImage(ThunderAutoBuiltinFieldImage::FIELD_2025);
+
+  CHECK_THROWS_AS(SaveThunderAutoProject(settings, ThunderAutoProjectState()), ThunderError);
+}
+
+#ifndef _WIN32
+
+/**
+ * Limits how large files can get, which makes writes fail partway through like they do when the disk is full.
+ */
+class ScopedFileSizeLimit {
+  rlimit m_oldLimit;
+  void (*m_oldHandler)(int);
+
+ public:
+  explicit ScopedFileSizeLimit(rlim_t maxBytes) {
+    m_oldHandler = std::signal(SIGXFSZ, SIG_IGN);
+    getrlimit(RLIMIT_FSIZE, &m_oldLimit);
+    rlimit newLimit = m_oldLimit;
+    newLimit.rlim_cur = maxBytes;
+    setrlimit(RLIMIT_FSIZE, &newLimit);
+  }
+
+  ~ScopedFileSizeLimit() {
+    setrlimit(RLIMIT_FSIZE, &m_oldLimit);
+    std::signal(SIGXFSZ, m_oldHandler);
+  }
+};
+
+TEST_CASE("ThunderAutoProjectTests.SaveKeepsFileWhenDiskIsFull", "[ThunderAutoProjectTests]") {
+  const ThunderAutoProjectSettings settings = CreateSettingsForSaving("ProjectTests_SaveDiskFull");
+
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+  SaveThunderAutoProject(settings, state);
+  const std::string originalContents = ReadFile(settings.projectPath);
+  REQUIRE(originalContents.size() > 100);
+
+  state.addAction("action4", ThunderAutoAction(ThunderAutoActionType::COMMAND));
+
+  std::string error;
+  {
+    ScopedFileSizeLimit limit(100);
+    try {
+      SaveThunderAutoProject(settings, state);
+    } catch (const ThunderError& e) {
+      error = e.message();
+    }
+  }
+
+  CHECK_THAT(error, Catch::Matchers::ContainsSubstring("File too large"));
+  CHECK(ReadFile(settings.projectPath) == originalContents);
+  CHECK(CountFiles(settings.projectPath.parent_path()) == 1);
+}
+
+TEST_CASE("ThunderAutoProjectTests.SaveKeepsLinksAndPermissions", "[ThunderAutoProjectTests]") {
+  using std::filesystem::perms;
+
+  ThunderAutoProjectSettings settings = CreateSettingsForSaving("ProjectTests_SaveLink");
+  const std::filesystem::path realPath = settings.projectPath;
+
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+  SaveThunderAutoProject(settings, state);
+
+  const perms permissions = perms::owner_read | perms::owner_write | perms::group_read | perms::group_write;
+  std::filesystem::permissions(realPath, permissions);
+
+  const std::filesystem::path linkPath = realPath.parent_path() / "link.thunderauto";
+  std::filesystem::create_symlink(realPath, linkPath);
+  settings.setProjectPath(linkPath);
+
+  state.addAction("action4", ThunderAutoAction(ThunderAutoActionType::COMMAND));
+  SaveThunderAutoProject(settings, state);
+
+  CHECK(std::filesystem::is_symlink(linkPath));
+  CHECK(LoadThunderAutoProject(realPath)->state() == state);
+  CHECK(std::filesystem::status(realPath).permissions() == permissions);
+}
+
+#endif
 
 /**
  * Test loading a legacy ThunderAuto project file (2024+2025 format). Verify that ThunderLibCore reads and

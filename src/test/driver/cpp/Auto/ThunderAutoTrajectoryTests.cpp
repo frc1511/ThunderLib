@@ -37,3 +37,29 @@ TEST_CASE("ThunderAutoTrajectoryTests.ConvertsToWPILibCoordinateSystem", "[Thund
   CHECK_THAT(state.chassisSpeeds.omega.value(), WithinAbs(1.0, DOUBLE_TOLERANCE));
   CHECK_THAT(state.linearVelocity.value(), WithinAbs(3.0, DOUBLE_TOLERANCE));
 }
+
+TEST_CASE("ThunderAutoTrajectoryTests.SampleOutsideOfTrajectory", "[ThunderAutoTrajectoryTests]") {
+  auto output = std::make_shared<core::ThunderAutoOutputTrajectory>();
+  for (int i = 0; i < 3; i++) {
+    core::ThunderAutoOutputTrajectoryPoint point;
+    point.time = i * 1_s;
+    point.position = core::Point2d(1_m + i * 1_m, 2_m);
+    output->points.push_back(point);
+  }
+  output->totalTime = 2_s;
+
+  const driver::ThunderAutoTrajectory trajectory(output, core::Measurement2d(16_m, 8_m));
+
+  // Before the start
+  CHECK_THAT(trajectory.sample(-1_s).time.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
+  CHECK_THAT(trajectory.sample(-1_s).pose.X().value(), WithinAbs(7.0, DOUBLE_TOLERANCE));
+
+  // Exactly at the end
+  CHECK_THAT(trajectory.sample(2_s).time.value(), WithinAbs(2.0, DOUBLE_TOLERANCE));
+  CHECK_THAT(trajectory.sample(2_s).pose.X().value(), WithinAbs(5.0, DOUBLE_TOLERANCE));
+
+  // Past the end
+  CHECK_THAT(trajectory.sample(2.02_s).time.value(), WithinAbs(2.0, DOUBLE_TOLERANCE));
+  CHECK_THAT(trajectory.sample(2.02_s).pose.X().value(), WithinAbs(5.0, DOUBLE_TOLERANCE));
+  CHECK_THAT(trajectory.sample(100_s).pose.X().value(), WithinAbs(5.0, DOUBLE_TOLERANCE));
+}

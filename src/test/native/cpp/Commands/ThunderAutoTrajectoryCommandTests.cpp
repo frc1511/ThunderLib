@@ -1,4 +1,4 @@
-#include <ThunderLibTests/ThunderLibTests.hpp>
+#include "CommandTestFixture.hpp"
 
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
 #include <wpi/commands2/CommandScheduler.hpp>
@@ -151,4 +151,112 @@ TEST_CASE("ThunderAutoTrajectoryCommandTests.RedAllianceReflectional",
   CHECK_THAT(blue.velocities.vx.value(), WithinAbs(2.0, DOUBLE_TOLERANCE));
   CHECK_THAT(red.velocities.vx.value(), WithinAbs(-2.0, DOUBLE_TOLERANCE));
   CHECK_THAT(red.velocities.vy.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
+}
+
+TEST_CASE_METHOD(CommandTestFixture,
+                 "ThunderAutoTrajectoryCommandTests.UnknownTrajectoryDoesNothing",
+                 "[ThunderAutoTrajectoryCommandTests]") {
+  ThunderAutoTrajectoryCommand command("DoesNotExist", project, properties);
+  CHECK_FALSE(command.isValid());
+
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+  runFor(100_ms);
+
+  CHECK(numPoseResets == 0);
+  CHECK_FALSE(command.IsScheduled());
+}
+
+TEST_CASE_METHOD(CommandTestFixture,
+                 "ThunderAutoTrajectoryCommandTests.CancelEndsRunningActions",
+                 "[ThunderAutoTrajectoryCommandTests]") {
+  using Log = std::vector<std::string>;
+
+  registerLoggedAction("Positioned", false);
+
+  SECTION("While driving") {
+    ThunderAutoTrajectoryCommand command("WithStop", project, properties);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+    runFor(2.5_s);
+    REQUIRE(log == Log{"Positioned start"});
+
+    command.Cancel();
+    CHECK(log == Log{"Positioned start", "Positioned end"});
+  }
+
+  SECTION("While stopped") {
+    registerLoggedAction("Stop", false);
+
+    ThunderAutoTrajectoryCommand command("WithStop", project, properties);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+    runFor(4.5_s);
+    REQUIRE(log == Log{"Positioned start", "Stop start"});
+
+    command.Cancel();
+    CHECK(log == Log{"Positioned start", "Stop start", "Stop end", "Positioned end"});
+  }
+
+  SECTION("During the end action") {
+    registerLoggedAction("End", false);
+
+    ThunderAutoTrajectoryCommand command("WithStop", project, properties);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+    runFor(7_s);
+    REQUIRE(log == Log{"Positioned start", "End start"});
+
+    command.Cancel();
+    CHECK(log == Log{"Positioned start", "End start", "End end", "Positioned end"});
+  }
+}
+
+TEST_CASE_METHOD(CommandTestFixture,
+                 "ThunderAutoTrajectoryCommandTests.ActionsCanOutlastTrajectory",
+                 "[ThunderAutoTrajectoryCommandTests]") {
+  // Actions are only ended early if the trajectory is cancelled, not when it finishes normally.
+  registerLoggedAction("Positioned", false);
+
+  ThunderAutoTrajectoryCommand command("WithStop", project, properties);
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+  runFor(7_s);
+
+  CHECK_FALSE(command.IsScheduled());
+  CHECK(log == std::vector<std::string>{"Positioned start"});
+}
+
+TEST_CASE_METHOD(CommandTestFixture,
+                 "ThunderAutoTrajectoryCommandTests.RestartsAfterBeingCancelledWhileStopped",
+                 "[ThunderAutoTrajectoryCommandTests]") {
+  registerLoggedAction("Positioned", true);
+  registerLoggedAction("Stop", false);
+
+  ThunderAutoTrajectoryCommand command("WithStop", project, properties);
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+  runFor(4_s);
+  command.Cancel();
+
+  const std::vector<std::string> expectedLog{"Positioned start", "Positioned end", "Stop start", "Stop end"};
+  REQUIRE(log == expectedLog);
+
+  log.clear();
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(&command);
+  runFor(4_s);
+  command.Cancel();
+  CHECK(log == expectedLog);
+}
+
+TEST_CASE_METHOD(CommandTestFixture,
+                 "ThunderAutoProjectTests.ActionsAndGroupsCanBeReused",
+                 "[ThunderAutoProjectTests]") {
+  registerLoggedAction("A", true);
+  registerLoggedAction("B", true);
+
+  for (const char* actionName : {"Group", "Group", "A"}) {
+    wpi::cmd::CommandPtr command = project->getActionCommand(actionName);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(command);
+    runFor(100_ms);
+    CHECK_FALSE(command.IsScheduled());
+  }
+
+  CHECK(log == std::vector<std::string>{"A start", "A end", "B start", "B end",  //
+                                        "A start", "A end", "B start", "B end",  //
+                                        "A start", "A end"});
 }

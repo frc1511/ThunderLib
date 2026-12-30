@@ -4,9 +4,11 @@
 #include <ThunderLibCore/Error.hpp>
 
 #include <spdlog/fmt/ranges.h>
+#include <cerrno>
 #include <fstream>
 #include <queue>
 #include <numeric>
+#include <system_error>
 
 namespace thunder::core {
 
@@ -1854,26 +1856,69 @@ std::unique_ptr<ThunderAutoProject> LoadThunderAutoProject(const std::filesystem
   return project;
 }
 
-void SaveThunderAutoProject(const ThunderAutoProjectSettings& settings,
-                            const ThunderAutoProjectState& state) {
-  std::ofstream ofs;
-  ofs.exceptions(std::ofstream::failbit | std::ofstream::badbit);
+/**
+ * Replaces the contents of a file. Everything is written to a temporary file first, so if anything goes wrong
+ * (e.g. the disk is full), the original file is left as it was and an exception is thrown.
+ */
+static void ReplaceFileContents(const std::filesystem::path& path, const std::string& contents) {
+  std::filesystem::path targetPath = path;
+  std::filesystem::path tempPath;
+
+  const auto checkFile = [](const std::ofstream& file) {
+    if (!file) {
+      throw std::system_error(errno, std::generic_category());
+    }
+  };
 
   try {
-    ofs.open(settings.projectPath, std::ios::out | std::ios::trunc);
+    const bool alreadyExists = std::filesystem::exists(path);
 
-    nlohmann::json json = nlohmann::json{
-        {"version", CurrentThunderAutoProjectVersion()},
-        {"settings", settings},
-        {"state", state},
-    };
+    if (alreadyExists) {
+      // If this is a symlink, replace the file that it points to instead of the link.
+      targetPath = std::filesystem::canonical(path);
 
-    ofs << json.dump(2);
+      // Renaming a file on top of a read-only one can succeed, so make sure that we're allowed to change it.
+      const std::ofstream existingFile(targetPath, std::ios::out | std::ios::app);
+      checkFile(existingFile);
+    }
 
-  } catch (const std::ofstream::failure& e) {
-    throw RuntimeError::Construct("ThunderAutoProject: File operation failed: {}", e.what());
+    tempPath = targetPath;
+    tempPath += ".tmp";
+
+    std::ofstream tempFile(tempPath, std::ios::out | std::ios::trunc);
+    checkFile(tempFile);
+    tempFile << contents;
+    tempFile.close();  // Writes whatever is still buffered, so this can fail too.
+    checkFile(tempFile);
+
+    if (alreadyExists) {
+      std::error_code error;  // Not worth failing for.
+      std::filesystem::permissions(tempPath, std::filesystem::status(targetPath).permissions(), error);
+    }
+
+    std::filesystem::rename(tempPath, targetPath);
+
+  } catch (const std::system_error& e) {
+    if (!tempPath.empty()) {
+      std::error_code error;
+      std::filesystem::remove(tempPath, error);
+    }
+    throw RuntimeError::Construct("ThunderAutoProject: Failed to save file '{}': {}", path.string(),
+                                  e.code().message());
   }
-  // json construction exceptions are handled by the caller
+}
+
+void SaveThunderAutoProject(const ThunderAutoProjectSettings& settings,
+                            const ThunderAutoProjectState& state) {
+  nlohmann::json json = nlohmann::json{
+      {"version", CurrentThunderAutoProjectVersion()},
+      {"settings", settings},
+      {"state", state},
+  };
+  const std::string contents = json.dump(2);
+  // json exceptions are handled by the caller
+
+  ReplaceFileContents(settings.projectPath, contents);
 }
 
 std::vector<std::filesystem::path> DiscoverThunderAutoProjects(const std::filesystem::path& path) noexcept {

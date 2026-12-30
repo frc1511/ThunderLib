@@ -1,4 +1,5 @@
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
+#include <ThunderLibDriver/Logger.hpp>
 #include <wpi/commands2/CommandScheduler.hpp>
 
 namespace thunder {
@@ -10,6 +11,13 @@ ThunderAutoTrajectoryCommand::ThunderAutoTrajectoryCommand(const std::string& tr
     : m_project(project), m_runnerProperties(properties), m_shouldResetPose(shouldResetPose) {
   if (m_project) {
     m_trajectory = project->getTrajectory(trajectoryName);
+
+    if (!m_trajectory || !m_trajectory->isValid()) {
+      ThunderLibLogger::Error(
+          "[ThunderAutoTrajectoryCommand] Trajectory '{}' was not found in project '{}'. The command will do "
+          "nothing.",
+          trajectoryName, m_project->getName());
+    }
   }
 
   if (!isValid())
@@ -55,7 +63,8 @@ ThunderAutoTrajectoryCommand::ThunderAutoTrajectoryCommand(const std::string& tr
 }
 
 bool ThunderAutoTrajectoryCommand::isValid() const {
-  return m_project != nullptr && m_trajectory != nullptr && m_runnerProperties.isValid();
+  return m_project != nullptr && m_trajectory != nullptr && m_trajectory->isValid() &&
+         m_runnerProperties.isValid();
 }
 
 void ThunderAutoTrajectoryCommand::Initialize() {
@@ -247,12 +256,15 @@ void ThunderAutoTrajectoryCommand::endFollowTrajectory(bool interrupted) {
   // Stop the robot.
   stopRobot();
 
-  // End any running actions
+  cancelRunningActions();
+}
 
+void ThunderAutoTrajectoryCommand::cancelRunningActions() {
   for (const PositionedActionIterator& actionIt : m_runningActions) {
     const auto& [_, actionCommand] = *actionIt;
     wpi::cmd::CommandScheduler::GetInstance().Cancel(actionCommand);
   }
+  m_runningActions.clear();
 }
 
 void ThunderAutoTrajectoryCommand::beginStopped() {
@@ -274,6 +286,8 @@ void ThunderAutoTrajectoryCommand::executeStopped() {
 
 void ThunderAutoTrajectoryCommand::endStopped(bool interrupted) {
   wpi::cmd::CommandScheduler::GetInstance().Cancel(m_nextStop->command);
+
+  cancelRunningActions();
 }
 
 void ThunderAutoTrajectoryCommand::beginEndAction() {
@@ -290,6 +304,8 @@ void ThunderAutoTrajectoryCommand::executeEndAction() {
 
 void ThunderAutoTrajectoryCommand::endEndAction(bool interrupted) {
   wpi::cmd::CommandScheduler::GetInstance().Cancel(m_endActionCommand);
+
+  cancelRunningActions();
 }
 
 void ThunderAutoTrajectoryCommand::stopRobot() {

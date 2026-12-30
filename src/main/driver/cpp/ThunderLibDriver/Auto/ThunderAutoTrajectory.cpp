@@ -14,7 +14,7 @@ bool ThunderAutoTrajectory::isValid() const noexcept {
 }
 
 ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(wpi::units::second_t time) const noexcept {
-  if (!isValid() || m_trajectory->points.empty() || time < 0_s) {
+  if (!isValid() || m_trajectory->points.empty()) {
     return ThunderAutoTrajectoryState{};
   }
 
@@ -27,6 +27,9 @@ ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(wpi::units::second_t ti
 
   if (lowerBound == points.begin()) {
     return getInitialState();
+  }
+  if (lowerBound == points.end()) {
+    return getFinalState();
   }
 
   const core::ThunderAutoOutputTrajectoryPoint& prevPoint = *(lowerBound - 1);

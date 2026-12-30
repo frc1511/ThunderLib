@@ -109,12 +109,18 @@ std::string ThunderAutoProject::getName() const noexcept {
 }
 
 bool ThunderAutoProject::hasAction(const std::string& actionName) const noexcept {
+  if (!isLoaded())
+    return false;
+
   std::lock_guard<std::mutex> lk(m_projectMutex);
   return m_project->state().actions.contains(actionName);
 }
 
 std::optional<core::ThunderAutoAction> ThunderAutoProject::getAction(
     const std::string& actionName) const noexcept {
+  if (!isLoaded())
+    return std::nullopt;
+
   std::lock_guard<std::mutex> lk(m_projectMutex);
 
   auto it = m_project->state().actions.find(actionName);
@@ -205,6 +211,9 @@ std::unordered_set<std::string> ThunderAutoProject::getAutoModeNames() const noe
 }
 
 FieldSymmetry ThunderAutoProject::getFieldSymmetry() const noexcept {
+  if (!isLoaded())
+    return FieldSymmetry::NONE;
+
   std::lock_guard<std::mutex> lk(m_projectMutex);
 
   const core::ThunderAutoFieldImage& field = m_project->settings().fieldImage;
@@ -233,6 +242,9 @@ FieldSymmetry ThunderAutoProject::getFieldSymmetry() const noexcept {
 }
 
 FieldDimensions ThunderAutoProject::getFieldDimensions() const noexcept {
+  if (!isLoaded())
+    return FieldDimensions{.width = 0_m, .length = 0_m};
+
   std::lock_guard<std::mutex> lk(m_projectMutex);
 
   const core::ThunderAutoFieldImage& field = m_project->settings().fieldImage;

@@ -152,7 +152,12 @@ public class ThunderAutoProject {
 
       Command[] commands = new Command[groupActionNames.size()];
       for (int i = 0; i < groupActionNames.size(); i++) {
-        commands[i] = getActionCommand(groupActionNames.get(i));
+        String groupActionName = groupActionNames.get(i);
+        Command command = getActionCommand(groupActionName);
+        // WPILib only allows a command to be added to one group, and doesn't allow it to
+        // be scheduled by itself afterward. Registered commands can be used any number
+        // of times in a project, so they can't be added to groups directly.
+        commands[i] = isActionCommandRegistered(groupActionName) ? new GroupedActionCommand(command) : command;
       }
 
       boolean isSequential = ThunderLibJNI.ThunderAutoProject_isSequentialActionGroup(m_handle, actionName);
@@ -415,6 +420,50 @@ public class ThunderAutoProject {
   HashMap<String, Command> m_actionCommands = new HashMap<>();
   HashMap<String, BooleanSupplier> m_booleanConditions = new HashMap<>();
   HashMap<String, IntSupplier> m_switchConditions = new HashMap<>();
+
+  /**
+   * Runs a registered action command as part of an action group, without adding the
+   * registered command itself to the group.
+   */
+  private static class GroupedActionCommand extends Command {
+    private final Command m_command;
+
+    GroupedActionCommand(Command command) {
+      m_command = command;
+      addRequirements(command.getRequirements());
+      setName(command.getName());
+    }
+
+    @Override
+    public void initialize() {
+      m_command.initialize();
+    }
+
+    @Override
+    public void execute() {
+      m_command.execute();
+    }
+
+    @Override
+    public void end(boolean interrupted) {
+      m_command.end(interrupted);
+    }
+
+    @Override
+    public boolean isFinished() {
+      return m_command.isFinished();
+    }
+
+    @Override
+    public boolean runsWhenDisabled() {
+      return m_command.runsWhenDisabled();
+    }
+
+    @Override
+    public InterruptionBehavior getInterruptionBehavior() {
+      return m_command.getInterruptionBehavior();
+    }
+  }
 
   private final Cleaner m_cleaner = Cleaner.create();
 

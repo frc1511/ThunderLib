@@ -62,6 +62,7 @@ void ThunderAutoModeCommand::Initialize() {
 
   m_isFinished = false;
   m_currentStep = nullptr;
+  m_currentStepWasInitialized = false;
   m_firstTrajectoryWasSeen = false;
   nextStep();
 }

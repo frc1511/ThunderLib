@@ -75,6 +75,7 @@ public class ThunderAutoModeCommand extends Command {
 
     m_isFinished = false;
     m_currentStep = Optional.empty();
+    m_currentStepWasInitialized = false;
     m_firstTrajectoryWasSeen = false;
     nextStep();
   }

@@ -283,7 +283,9 @@ public class ThunderAutoTrajectoryCommand extends Command {
     m_timer.start();
 
     m_nextStop = m_stopActionCommands.iterator();
+    m_currentStopAction = Optional.empty();
     m_nextAction = m_positionedActionCommands.iterator();
+    m_currentAction = Optional.empty();
     m_runningActions.clear();
   }
 
@@ -313,6 +315,18 @@ public class ThunderAutoTrajectoryCommand extends Command {
 
     // Process positioned actions.
 
+    // Forget about actions that are done. This has to happen before scheduling new
+    // ones, because they aren't considered scheduled until the scheduler is done
+    // running every command.
+    HashSet<PositionedActionCommand> doneRunningActions = new HashSet<>();
+    for (PositionedActionCommand action : m_runningActions) {
+      if (!CommandScheduler.getInstance().isScheduled(action.command)) {
+        doneRunningActions.add(action);
+      }
+    }
+
+    m_runningActions.removeAll(doneRunningActions);
+
     while (m_currentAction.isPresent() || (!m_currentAction.isPresent() && m_nextAction.hasNext())) {
       if (!m_currentAction.isPresent()) {
         m_currentAction = Optional.of(m_nextAction.next());
@@ -327,15 +341,6 @@ public class ThunderAutoTrajectoryCommand extends Command {
         break;
       }
     }
-
-    HashSet<PositionedActionCommand> doneRunningActions = new HashSet<>();
-    for (PositionedActionCommand action : m_runningActions) {
-      if (!CommandScheduler.getInstance().isScheduled(action.command)) {
-        doneRunningActions.add(action);
-      }
-    }
-
-    m_runningActions.removeAll(doneRunningActions);
 
     // Check if trajectory is complete.
 
@@ -395,11 +400,14 @@ public class ThunderAutoTrajectoryCommand extends Command {
     // Stop the robot.
     stopRobot();
 
-    // End any running actions.
+    cancelRunningActions();
+  }
 
+  private void cancelRunningActions() {
     for (PositionedActionCommand action : m_runningActions) {
       CommandScheduler.getInstance().cancel(action.command);
     }
+    m_runningActions.clear();
   }
 
   private void beginStopped() {
@@ -421,6 +429,8 @@ public class ThunderAutoTrajectoryCommand extends Command {
 
   private void endStopped(boolean interrupted) {
     CommandScheduler.getInstance().cancel(m_currentStopAction.get().command);
+
+    cancelRunningActions();
   }
 
   private void beginEndAction() {
@@ -437,6 +447,8 @@ public class ThunderAutoTrajectoryCommand extends Command {
 
   private void endEndAction(boolean interrupted) {
     CommandScheduler.getInstance().cancel(m_endActionCommand);
+
+    cancelRunningActions();
   }
 
   private void stopRobot() {

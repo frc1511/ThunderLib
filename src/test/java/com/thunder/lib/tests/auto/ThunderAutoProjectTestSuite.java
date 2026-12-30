@@ -22,6 +22,37 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
   public static final double TRAJ_DOUBLE_TOLERANCE = 1e-2;
 
   @Test
+  void unloadedProjectTest() {
+    ThunderAutoProject project = new ThunderAutoProject(TEST_RESOURCES_DIR + "/ThunderAuto/DoesNotExist.thunderauto");
+
+    assertFalse(project.isLoaded());
+    assertEquals("", project.getName());
+    assertFalse(project.hasAction("A"));
+    assertNotNull(project.getActionCommand("A"));
+    assertFalse(project.hasTrajectory("WithStop"));
+    assertTrue(project.getTrajectory("WithStop").isEmpty());
+    assertFalse(project.hasAutoMode("TwoSteps"));
+    assertTrue(project.getAutoMode("TwoSteps").isEmpty());
+    assertEquals(FieldSymmetry.NONE, project.getFieldSymmetry());
+    assertEquals(0.0, project.getFieldDimensions().length);
+    assertEquals(0.0, project.getFieldDimensions().width);
+  }
+
+  @Test
+  void sampleOutsideOfTrajectoryTest() {
+    ThunderAutoProject project = new ThunderAutoProject(TEST_RESOURCES_DIR + "/ThunderAuto/SimpleTrajectory.thunderauto");
+    project.disableRemoteUpdates();
+    ThunderAutoTrajectory trajectory = project.getTrajectory("MySimpleTrajectory").get();
+
+    Pose2d initialPose = trajectory.getInitialState().getPose();
+    Pose2d finalPose = trajectory.getFinalState().getPose();
+
+    assertEquals(initialPose, trajectory.sample(-0.01).getPose());
+    assertEquals(finalPose, trajectory.sample(trajectory.getDurationSeconds() + 0.02).getPose());
+    assertEquals(finalPose, trajectory.sample(100).getPose());
+  }
+
+  @Test
   void simpleTrajectoryTest() {
     String projectPath = TEST_RESOURCES_DIR + "/ThunderAuto/SimpleTrajectory.thunderauto";
     ThunderAutoProject project = new ThunderAutoProject(projectPath);
