@@ -1935,6 +1935,19 @@ template <typename T>
 concept Serializable = std::integral<T> || std::floating_point<T>;
 
 /**
+ * 64-bit FNV-1a hash. Unlike a checksum, the result depends on the order of the bytes, so that swapping two
+ * items (e.g. auto mode steps) counts as a change.
+ */
+static uint64_t HashBytes(std::span<const uint8_t> bytes) {
+  uint64_t hash = 0xcbf29ce484222325;
+  for (uint8_t byte : bytes) {
+    hash ^= byte;
+    hash *= 0x100000001b3;
+  }
+  return hash;
+}
+
+/**
  * A simple data output stream that writes to a byte buffer, used for serializing the project state.
  */
 class DataOutputStream {
@@ -1942,6 +1955,13 @@ class DataOutputStream {
 
  public:
   explicit DataOutputStream(std::vector<uint8_t>& buffer) : m_buffer(buffer) {}
+
+  size_t offset() const { return m_buffer.size(); }
+
+  /**
+   * Returns a hash of everything written since the given offset.
+   */
+  uint64_t hashSince(size_t startOffset) const { return HashBytes(std::span(m_buffer).subspan(startOffset)); }
 
   /**
    * Writes a value of type T to the buffer.
@@ -1990,6 +2010,15 @@ class DataInputStream {
 
  public:
   explicit DataInputStream(std::span<const uint8_t> buffer) : m_buffer(buffer) {}
+
+  size_t offset() const { return m_offset; }
+
+  /**
+   * Returns a hash of everything read since the given offset.
+   */
+  uint64_t hashSince(size_t startOffset) const {
+    return HashBytes(m_buffer.subspan(startOffset, m_offset - startOffset));
+  }
 
   template <Serializable T>
   size_t read(T& value) {
@@ -2238,6 +2267,7 @@ static size_t SerializeTrajectory(const std::string& name,
                                   const ThunderAutoTrajectorySkeleton& skeleton,
                                   DataOutputStream& stream) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   sum += stream << name;
 
@@ -2313,7 +2343,7 @@ static size_t SerializeTrajectory(const std::string& name,
   sum += stream << skeleton.startAction();
   sum += stream << skeleton.endAction();
 
-  sum += stream << uint64_t(sum);  // Trajectory hash is simple checksum for now.
+  sum += stream << stream.hashSince(startOffset);
 
   return sum;
 }
@@ -2322,6 +2352,7 @@ static size_t DeserializeTrajectory(DataInputStream& stream,
                                     ThunderAutoProjectState& state,
                                     std::unordered_map<std::string, uint64_t>& hashes) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   std::string name;
   sum += stream >> name;
@@ -2412,11 +2443,12 @@ static size_t DeserializeTrajectory(DataInputStream& stream,
     skeleton.setEndAction(endActionName);
   }
 
-  uint64_t trajectoryHash;
-  sum += stream >> trajectoryHash;
+  hashes.emplace(name, stream.hashSince(startOffset));
+
+  uint64_t sentHash;  // Not used, see DeserializeThunderAutoProjectStateFromTransmission().
+  sum += stream >> sentHash;
 
   state.trajectories.emplace(name, skeleton);
-  hashes.emplace(name, trajectoryHash);
 
   return sum;
 }
@@ -2760,6 +2792,7 @@ static size_t SerializeAutoMode(const std::string& name,
                                 const ThunderAutoMode& autoMode,
                                 DataOutputStream& stream) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   sum += stream << name;
 
@@ -2772,7 +2805,7 @@ static size_t SerializeAutoMode(const std::string& name,
     sum += SerializeAutoModeStep(stepIt->get(), stream);
   }
 
-  sum += stream << sum;  // Auto mode hash is simple checksum for now.
+  sum += stream << stream.hashSince(startOffset);
 
   return sum;
 }
@@ -2781,6 +2814,7 @@ static size_t DeserializeAutoMode(DataInputStream& stream,
                                   ThunderAutoProjectState& state,
                                   std::unordered_map<std::string, uint64_t>& hashes) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   std::string name;
   sum += stream >> name;
@@ -2796,11 +2830,12 @@ static size_t DeserializeAutoMode(DataInputStream& stream,
     autoMode.steps.push_back(std::move(step));
   }
 
-  uint64_t autoModeHash;
-  sum += stream >> autoModeHash;
+  hashes.emplace(name, stream.hashSince(startOffset));
+
+  uint64_t sentHash;  // Not used, see DeserializeThunderAutoProjectStateFromTransmission().
+  sum += stream >> sentHash;
 
   state.autoModes.emplace(name, autoMode);
-  hashes.emplace(name, autoModeHash);
 
   return sum;
 }
@@ -2910,6 +2945,7 @@ static size_t DeserializeAction(DataInputStream& stream, ThunderAutoAction& acti
 
 static size_t SerializeActions(const ThunderAutoProjectState& state, DataOutputStream& stream) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   sum += stream << uint8_t(kSectionActions);
 
@@ -2924,13 +2960,14 @@ static size_t SerializeActions(const ThunderAutoProjectState& state, DataOutputS
     sum += SerializeAction(action, stream);
   }
 
-  sum += stream << sum;  // Actions hash is simple checksum for now.
+  sum += stream << stream.hashSince(startOffset);
 
   return sum;
 }
 
 static size_t DeserializeActions(DataInputStream& stream, ThunderAutoProjectState& state, uint64_t& hash) {
   size_t sum = 0;
+  const size_t startOffset = stream.offset();
 
   uint8_t sectionByte;
   sum += stream >> sectionByte;
@@ -2953,7 +2990,10 @@ static size_t DeserializeActions(DataInputStream& stream, ThunderAutoProjectStat
     state.addAction(actionName, action);
   }
 
-  sum += stream >> hash;
+  hash = stream.hashSince(startOffset);
+
+  uint64_t sentHash;  // Not used, see DeserializeThunderAutoProjectStateFromTransmission().
+  sum += stream >> sentHash;
 
   return sum;
 }
@@ -2981,6 +3021,9 @@ ThunderAutoProjectStateDataHashes DeserializeThunderAutoProjectStateFromTransmis
     ThunderAutoProjectState& state) {
   DataInputStream stream(data);
 
+  // The data also contains hashes, but old versions of ThunderAuto send simple checksums that don't change
+  // when things are reordered. Only hashes calculated here from the received data are used, so that they can
+  // be compared to each other no matter which version sent the data.
   ThunderAutoProjectStateDataHashes hashes;
 
   size_t sum = 0;

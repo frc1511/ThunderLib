@@ -383,7 +383,8 @@ public class ThunderAutoProject {
 
   /**
    * Register a callback function to be called when the project is updated
-   * remotely from ThunderAuto.
+   * remotely from ThunderAuto. The callback runs on a NetworkTables thread, not
+   * the robot's main thread.
    *
    * @param callback The callback runnable to register.
    *

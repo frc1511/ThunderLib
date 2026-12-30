@@ -5,6 +5,7 @@
 #include <wpi/tunables/Selectable.hpp>
 #include <wpi/commands2/CommandPtr.hpp>
 #include <wpi/commands2/Command.hpp>
+#include <wpi/commands2/Subsystem.hpp>
 #include <string_view>
 #include <string>
 #include <unordered_map>
@@ -37,7 +38,10 @@ struct ThunderAutoSendableChooserSelection;
    * A wrapper around wpi::tunables::Selectable to handle ThunderAuto trajectory, auto mode, and command
    * selections.
    *
-   * This chooser will automatically update its options when the associated project gets updated.
+   * This chooser will automatically update its options when the associated project gets updated remotely from
+   * ThunderAuto. Trajectories and auto modes that were deleted are removed from the chooser, and new ones are
+   * added if all of the project's trajectories or auto modes were added. If the selected option is removed,
+   * "Do Nothing" is selected instead. This requires the CommandScheduler to be run periodically.
    */
   class ThunderAutoSendableChooser final {
    public:
@@ -180,6 +184,7 @@ struct ThunderAutoSendableChooserSelection;
    private:
     // Callbacks
     void addChooserSelection(const driver::ThunderAutoSendableChooserSelection& selection) noexcept;
+    void removeChooserSelection(const std::string& itemName) noexcept;
     void publishChooser(const std::string& key) noexcept;
 
     static ThunderAutoSendableChooserSelection convertChooserSelection(
@@ -189,6 +194,10 @@ struct ThunderAutoSendableChooserSelection;
     driver::ThunderAutoSendableChooser* m_handle = nullptr;
     wpi::tunables::Selectable<ThunderAutoSendableChooserSelection> m_chooser;
     std::string m_publishedKey;
+
+    // Remote updates are received on another thread, but the chooser can only be changed on the main thread.
+    // The CommandScheduler runs this in every loop.
+    std::unique_ptr<wpi::cmd::Subsystem> m_updater;
 
     std::optional<TrajectoryRunnerProperties> m_runnerProps;
     std::unordered_map<std::string, std::shared_ptr<ThunderAutoProject>> m_includedProjects;

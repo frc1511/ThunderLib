@@ -441,7 +441,7 @@ struct ThunderAutoProjectStateDataHashes {
  * @param data The serialized ThunderAuto project state.
  * @param state The output state to be updated from the serialzied state data.
  *
- * @return Hashes from the serialized project state.
+ * @return Hashes of the serialized project state's contents.
  */
 ThunderAutoProjectStateDataHashes DeserializeThunderAutoProjectStateFromTransmission(
     std::span<const uint8_t> data,

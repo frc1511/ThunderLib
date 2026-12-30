@@ -5,13 +5,17 @@
 namespace thunder::driver {
 
 ThunderAutoSendableChooser::ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc,
+                                                       RemoveChooserSelectionFunc removeChooserSelectionFunc,
                                                        PublishChooserFunc publishChooserFunc) noexcept
-    : m_addChooserSelectionFunc(addChooserSelectionFunc), m_publishChooserFunc(publishChooserFunc) {}
+    : m_addChooserSelectionFunc(addChooserSelectionFunc),
+      m_removeChooserSelectionFunc(removeChooserSelectionFunc),
+      m_publishChooserFunc(publishChooserFunc) {}
 
 ThunderAutoSendableChooser::ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc,
+                                                       RemoveChooserSelectionFunc removeChooserSelectionFunc,
                                                        PublishChooserFunc publishChooserFunc,
                                                        std::string_view smartDashboardKey) noexcept
-    : ThunderAutoSendableChooser(addChooserSelectionFunc, publishChooserFunc) {
+    : ThunderAutoSendableChooser(addChooserSelectionFunc, removeChooserSelectionFunc, publishChooserFunc) {
   publish(smartDashboardKey);
 }
 
@@ -55,14 +59,8 @@ void ThunderAutoSendableChooser::includeProjectSource(ThunderAutoProject* projec
 
   ProjectSource source;
   source.project = project;
-  {
-    using namespace std::placeholders;
-
-    ThunderAutoProject::RemoteUpdateCallbackFunc callback =
-        std::bind(&ThunderAutoSendableChooser::projectWasUpdated, this, projectName, _1, _2, _3, _4);
-
-    source.subscriberID = project->registerRemoteUpdateSubscriber(callback);
-  }
+  source.subscriberID =
+      project->registerRemoteUpdateSubscriber([this, projectName]() { projectWasUpdated(projectName); });
 
   m_projectSources.emplace(projectName, source);
 
@@ -164,9 +162,7 @@ bool ThunderAutoSendableChooser::addItem(const std::string& projectName,
   auto it = m_choices.find(itemName);
   if (it != m_choices.end()) {
     // A different item type with the same name already exists in the chooser, so this item cannot be added.
-    if (it->second.projectName != projectName || it->second.type != type) {
-      return false;
-    }
+    return it->second.projectName == projectName && it->second.type == type;
   }
 
   ThunderAutoSendableChooserSelection selection;
@@ -181,42 +177,63 @@ bool ThunderAutoSendableChooser::addItem(const std::string& projectName,
   return true;
 }
 
-void ThunderAutoSendableChooser::projectWasUpdated(
-    const std::string& projectName,
-    const std::unordered_set<std::string>& updatedTrajectories,
-    const std::unordered_set<std::string>& removedTrajectories,
-    const std::unordered_set<std::string>& updatedAutoModes,
-    const std::unordered_set<std::string>& removedAutoModes) noexcept {
-  auto it = m_projectSources.find(projectName);
-  if (it == m_projectSources.end()) {
+void ThunderAutoSendableChooser::projectWasUpdated(const std::string& projectName) noexcept {
+  std::lock_guard<std::mutex> lk(m_updatedProjectsMutex);
+  m_updatedProjects.insert(projectName);
+}
+
+void ThunderAutoSendableChooser::processProjectUpdates() noexcept {
+  std::unordered_set<std::string> updatedProjects;
+  {
+    std::lock_guard<std::mutex> lk(m_updatedProjectsMutex);
+    updatedProjects.swap(m_updatedProjects);
+  }
+
+  for (const std::string& projectName : updatedProjects) {
+    updateItemsFromProject(projectName);
+  }
+}
+
+void ThunderAutoSendableChooser::updateItemsFromProject(const std::string& projectName) noexcept {
+  auto sourceIt = m_projectSources.find(projectName);
+  if (sourceIt == m_projectSources.end()) {
     return;
   }
 
-  ProjectSource& source = it->second;
+  const ProjectSource& source = sourceIt->second;
+  const std::unordered_set<std::string> trajectories = source.project->getTrajectoryNames();
+  const std::unordered_set<std::string> autoModes = source.project->getAutoModeNames();
 
-  for (const auto& trajectoryName : removedTrajectories) {
-    source.addedTrajectories.erase(trajectoryName);
-    // removeItem(trajectoryName);
+  using enum ThunderAutoSendableChooserSelectionType;
+
+  // Remove items that don't exist anymore. Do this first, because an item can only be added if its name isn't
+  // used by another item.
+  for (auto it = m_choices.begin(); it != m_choices.end();) {
+    const auto& [itemName, selection] = *it;
+
+    const bool wasRemoved = selection.projectName == projectName &&
+                            ((selection.type == TRAJECTORY && !trajectories.contains(itemName)) ||
+                             (selection.type == AUTO_MODE && !autoModes.contains(itemName)));
+    if (!wasRemoved) {
+      ++it;
+      continue;
+    }
+
+    if (m_removeChooserSelectionFunc) {
+      m_removeChooserSelectionFunc(itemName);
+    }
+    it = m_choices.erase(it);
   }
 
-  for (const auto& autoModeName : removedAutoModes) {
-    source.addedAutoModes.erase(autoModeName);
-    // removeItem(autoModeName);
-  }
-
-  if (source.addAllTrajectories) {
-    addAllTrajectoriesFromProject(projectName);
-  } else {
-    for (const auto& trajectoryName : updatedTrajectories) {
-      addTrajectoryFromProject(projectName, trajectoryName);
+  for (const std::string& trajectoryName : trajectories) {
+    if (source.addAllTrajectories || source.addedTrajectories.contains(trajectoryName)) {
+      addItem(projectName, trajectoryName, TRAJECTORY);
     }
   }
 
-  if (source.addAllAutoModes) {
-    addAllAutoModesFromProject(projectName);
-  } else {
-    for (const auto& autoModeName : updatedAutoModes) {
-      addAutoModeFromProject(projectName, autoModeName);
+  for (const std::string& autoModeName : autoModes) {
+    if (source.addAllAutoModes || source.addedAutoModes.contains(autoModeName)) {
+      addItem(projectName, autoModeName, AUTO_MODE);
     }
   }
 

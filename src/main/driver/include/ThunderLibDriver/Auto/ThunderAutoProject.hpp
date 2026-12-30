@@ -7,11 +7,13 @@
 #include <wpi/nt/NetworkTable.hpp>
 #include <wpi/nt/NetworkTableInstance.hpp>
 #include <wpi/nt/ntcore_c.h>
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <cstddef>
@@ -83,12 +85,13 @@ class ThunderAutoProject {
                          const std::unordered_set<std::string>& removedAutoModes)>;
   using RemoteUpdateSubscriberID = size_t;
 
+  // Callbacks run on a Network Tables thread, not the robot's main thread.
   RemoteUpdateSubscriberID registerRemoteUpdateSubscriber(BasicRemoteUpdateCallbackFunc callback) noexcept;
   RemoteUpdateSubscriberID registerRemoteUpdateSubscriber(RemoteUpdateCallbackFunc callback) noexcept;
   bool unregisterRemoteUpdateSubscriber(RemoteUpdateSubscriberID subscriberId) noexcept;
 
  private:
-  void remoteUpdateReceived(const wpi::nt::Event& event) noexcept;
+  void remoteUpdateReceived() noexcept;
 
   void updateTrajectories(const std::unordered_set<std::string>& updatedTrajectoryNames,
                           const std::unordered_set<std::string>& removedTrajectoryNames) noexcept;
@@ -109,9 +112,11 @@ class ThunderAutoProject {
   std::shared_ptr<wpi::nt::NetworkTable> m_thunderAutoTimestampsNetworkTable;
   NT_Listener m_ntRemoteUpdateListenerId = 0;
 
-  bool m_remoteUpdatesEnabled = true;
+  std::atomic<bool> m_remoteUpdatesEnabled = true;
+
   std::unordered_map<size_t, RemoteUpdateCallbackFunc> m_remoteUpdateSubscribers;
   size_t m_nextRemoteUpdateSubscriberId = 1;
+  std::recursive_mutex m_remoteUpdateSubscribersMutex;
 
   std::mutex m_remoteUpdateMutex;
 

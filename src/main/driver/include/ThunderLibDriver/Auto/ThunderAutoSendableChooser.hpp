@@ -1,8 +1,11 @@
 #pragma once
 
 #include <ThunderLibDriver/Auto/ThunderAutoProject.hpp>
+#include <functional>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace thunder::driver {
 
@@ -21,13 +24,19 @@ namespace thunder::driver {
 
 class ThunderAutoSendableChooser {
  public:
-  // We cannot use wpi::tunables::Selectable directly, so we need a function to add choices to the actual
-  // chooser.
+  // We cannot use wpi::tunables::Selectable directly, so we need functions to change the choices in the
+  // actual chooser. These are never called from the Network Tables thread, see processProjectUpdates().
   using AddChooserSelectionFunc = std::function<void(const ThunderAutoSendableChooserSelection&)>;
+  using RemoveChooserSelectionFunc = std::function<void(const std::string& itemName)>;
   using PublishChooserFunc = std::function<void(const std::string& key)>;
 
-  ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc, PublishChooserFunc publishChooserFunc) noexcept;
-  ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc, PublishChooserFunc publishChooserFunc, std::string_view smartDashboardKey) noexcept;
+  ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc,
+                             RemoveChooserSelectionFunc removeChooserSelectionFunc,
+                             PublishChooserFunc publishChooserFunc) noexcept;
+  ThunderAutoSendableChooser(AddChooserSelectionFunc addChooserSelectionFunc,
+                             RemoveChooserSelectionFunc removeChooserSelectionFunc,
+                             PublishChooserFunc publishChooserFunc,
+                             std::string_view smartDashboardKey) noexcept;
 
   ~ThunderAutoSendableChooser() noexcept;
 
@@ -45,23 +54,29 @@ class ThunderAutoSendableChooser {
 
   bool addCustomCommand(const std::string& name) noexcept;
 
+  /**
+   * Makes the chooser match projects that were remotely updated since the last call.
+   *
+   * Remote updates are received on a Network Tables thread, but the chooser is used by the robot's main
+   * thread (including by WPILib, to publish it). This must be called regularly from the main thread.
+   */
+  void processProjectUpdates() noexcept;
+
  private:
   bool addItem(const std::string& projectName,
                const std::string& itemName,
                ThunderAutoSendableChooserSelectionType type) noexcept;
 
-  // void removeItem(const std::string& itemName) noexcept;
-
   void republishIfNecessary() noexcept;
 
-  void projectWasUpdated(const std::string& projectName,
-                         const std::unordered_set<std::string>& updatedTrajectories,
-                         const std::unordered_set<std::string>& removedTrajectories,
-                         const std::unordered_set<std::string>& updatedAutoModes,
-                         const std::unordered_set<std::string>& removedAutoModes) noexcept;
+  // Called from the Network Tables thread.
+  void projectWasUpdated(const std::string& projectName) noexcept;
+
+  void updateItemsFromProject(const std::string& projectName) noexcept;
 
  private:
   AddChooserSelectionFunc m_addChooserSelectionFunc;
+  RemoveChooserSelectionFunc m_removeChooserSelectionFunc;
   PublishChooserFunc m_publishChooserFunc;
 
   std::unordered_map<std::string, ThunderAutoSendableChooserSelection> m_choices;
@@ -72,6 +87,8 @@ class ThunderAutoSendableChooser {
   struct ProjectSource {
     ThunderAutoProject* project = nullptr;
     size_t subscriberID = 0;
+    // Items that were added by name. These stay here when they are removed from the project, so that they are
+    // added to the chooser again if they come back.
     std::unordered_set<std::string> addedTrajectories;
     std::unordered_set<std::string> addedAutoModes;
     bool addAllAutoModes = false;
@@ -79,6 +96,9 @@ class ThunderAutoSendableChooser {
   };
 
   std::unordered_map<std::string, ProjectSource> m_projectSources;
+
+  std::unordered_set<std::string> m_updatedProjects;
+  std::mutex m_updatedProjectsMutex;
 };
 
 }  // namespace thunder::driver

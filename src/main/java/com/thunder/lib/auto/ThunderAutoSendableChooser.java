@@ -12,14 +12,20 @@ import com.thunder.lib.trajectory.ThunderTrajectoryRunnerProperties;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
+import org.wpilib.command2.Subsystem;
 
 /**
  * A wrapper around Selectable to handle ThunderAuto trajectory, auto mode,
  * and command selections.
  *
  * This chooser will automatically update its options when the associated
- * project gets updated.
+ * project gets updated remotely from ThunderAuto. Trajectories and auto modes
+ * that were deleted are removed from the chooser, and new ones are added if all
+ * of the project's trajectories or auto modes were added. If the selected option
+ * is removed, "Do Nothing" is selected instead. This requires the
+ * CommandScheduler to be run periodically.
  */
 public class ThunderAutoSendableChooser {
   /**
@@ -28,7 +34,7 @@ public class ThunderAutoSendableChooser {
    */
   public ThunderAutoSendableChooser() {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_construct(
-        this::addChooserSelection, this::publishChooser);
+        this::addChooserSelection, this::removeChooserSelection, this::publishChooser);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
@@ -42,7 +48,7 @@ public class ThunderAutoSendableChooser {
    */
   public ThunderAutoSendableChooser(String smartDashboardKey) {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_constructWithSmartDashboardKey(
-        this::addChooserSelection, this::publishChooser, smartDashboardKey);
+        this::addChooserSelection, this::removeChooserSelection, this::publishChooser, smartDashboardKey);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
@@ -57,7 +63,7 @@ public class ThunderAutoSendableChooser {
    */
   public ThunderAutoSendableChooser(ThunderTrajectoryRunnerProperties runnerProps) {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_construct(
-        this::addChooserSelection, this::publishChooser);
+        this::addChooserSelection, this::removeChooserSelection, this::publishChooser);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_runnerProps = Optional.of(runnerProps);
     m_chooser.addDefault("Do Nothing", new ChooserSelection());
@@ -75,7 +81,7 @@ public class ThunderAutoSendableChooser {
    */
   public ThunderAutoSendableChooser(String smartDashboardKey, ThunderTrajectoryRunnerProperties runnerProps) {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_constructWithSmartDashboardKey(
-        this::addChooserSelection, this::publishChooser, smartDashboardKey);
+        this::addChooserSelection, this::removeChooserSelection, this::publishChooser, smartDashboardKey);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_runnerProps = Optional.of(runnerProps);
     m_chooser.addDefault("Do Nothing", new ChooserSelection());
@@ -110,8 +116,7 @@ public class ThunderAutoSendableChooser {
    * @param project The ThunderAuto project to include.
    */
   public void includeProjectSource(ThunderAutoProject project) {
-    ThunderLibJNI.ThunderAutoSendableChooser_includeProjectSource(m_handle, project.getHandle(), false, false);
-    m_includedProjects.put(project.getName(), project);
+    includeProjectSource(project, false, false);
   }
 
   /**
@@ -132,6 +137,11 @@ public class ThunderAutoSendableChooser {
     ThunderLibJNI.ThunderAutoSendableChooser_includeProjectSource(m_handle, project.getHandle(), addAllAutoModes,
         addAllTrajectories);
     m_includedProjects.put(project.getName(), project);
+
+    if (!m_isUpdaterRegistered) {
+      m_isUpdaterRegistered = true;
+      CommandScheduler.getInstance().registerSubsystem(m_updater);
+    }
   }
 
   /**
@@ -306,6 +316,7 @@ public class ThunderAutoSendableChooser {
    * @return The selected item.
    */
   public ChooserSelection getSelected() {
+    processProjectUpdates();
     return m_chooser.getSelected();
   }
 
@@ -320,6 +331,14 @@ public class ThunderAutoSendableChooser {
 
   private void addChooserSelection(ChooserSelection selection) {
     m_chooser.add(selection.itemName, selection);
+  }
+
+  private void removeChooserSelection(String itemName) {
+    m_chooser.remove(itemName);
+  }
+
+  private void processProjectUpdates() {
+    ThunderLibJNI.ThunderAutoSendableChooser_processProjectUpdates(m_handle);
   }
 
   private void publishChooser(String smartDashboardKey) {
@@ -337,6 +356,23 @@ public class ThunderAutoSendableChooser {
   private long m_handle = 0;
   private Selectable<ChooserSelection> m_chooser = new Selectable<>();
   private String m_publishedKey = "";
+
+  /**
+   * Remote updates are received on another thread, but the chooser can only be
+   * changed on the main thread. The scheduler runs this in every loop.
+   */
+  private final Subsystem m_updater = new Subsystem() {
+    @Override
+    public void periodic() {
+      processProjectUpdates();
+    }
+
+    @Override
+    public String getName() {
+      return "ThunderAutoSendableChooser";
+    }
+  };
+  private boolean m_isUpdaterRegistered = false;
 
   private Optional<ThunderTrajectoryRunnerProperties> m_runnerProps = Optional.empty();
   private HashMap<String, ThunderAutoProject> m_includedProjects = new HashMap<>();

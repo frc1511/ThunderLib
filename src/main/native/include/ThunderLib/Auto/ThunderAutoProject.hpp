@@ -295,7 +295,8 @@ class ThunderAutoProject final {
   using RemoteUpdateSubscriberID = size_t;
 
   /**
-   * Register a callback function to be called when the project is updated remotely from ThunderAuto.
+   * Register a callback function to be called when the project is updated remotely from ThunderAuto. The
+   * callback runs on a NetworkTables thread, not the robot's main thread.
    *
    * @param callback The callback function to register.
    *

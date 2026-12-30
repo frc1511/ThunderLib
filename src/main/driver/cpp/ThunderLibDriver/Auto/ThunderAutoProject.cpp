@@ -3,6 +3,7 @@
 #include <ThunderLibDriver/Error.hpp>
 #include <wpi/hal/DriverStation.h>
 #include <wpi/hal/DriverStationTypes.h>
+#include <vector>
 
 namespace thunder::driver {
 
@@ -68,6 +69,18 @@ bool ThunderAutoProject::load(const std::filesystem::path& projectPath) noexcept
   updateTrajectories(getTrajectoryNames(), {});
   updateAutoModes(getAutoModeNames(), {});
 
+  // Remember what was loaded, so that the first remote update only changes what's different.
+
+  try {
+    core::ThunderAutoProjectState unusedState;
+    m_stateHashes = core::DeserializeThunderAutoProjectStateFromTransmission(
+        core::SerializeThunderAutoProjectStateForTransmission(m_project->state()), unusedState);
+  } catch (const core::ThunderError& e) {
+    ThunderLibLogger::Warn("Failed to get hashes of project '{}': {}", getName(), e.message());
+  } catch (const std::exception& e) {
+    ThunderLibLogger::Warn("Failed to get hashes of project '{}': {}", getName(), e.what());
+  }
+
   // Setup Network Tables listener.
 
   // Getting the project state for the first time subscribes to it. Do that now, otherwise the state would not
@@ -76,9 +89,7 @@ bool ThunderAutoProject::load(const std::filesystem::path& projectPath) noexcept
 
   m_ntRemoteUpdateListenerId = m_thunderAutoTimestampsNetworkTable->AddListener(
       getName(), wpi::nt::EventFlags::VALUE_REMOTE,
-      [this](wpi::nt::NetworkTable* table, std::string_view key, const wpi::nt::Event& event) {
-        remoteUpdateReceived(event);
-      });
+      [this](wpi::nt::NetworkTable*, std::string_view, const wpi::nt::Event&) { remoteUpdateReceived(); });
 
   return true;
 }
@@ -234,7 +245,8 @@ FieldSymmetry ThunderAutoProject::getFieldSymmetry() const noexcept {
       return FieldSymmetry::REFLECTIONAL;
     default:
       ThunderLibLogger::Warn("ThunderAuto project '{}' has unknown field image '{}', assuming no symmetry",
-                             getName(), core::ThunderAutoBuiltinFieldImageToString(fieldYear));
+                             m_project->settings().name,
+                             core::ThunderAutoBuiltinFieldImageToString(fieldYear));
       return FieldSymmetry::NONE;
   }
 
@@ -275,10 +287,8 @@ ThunderAutoProject::RemoteUpdateSubscriberID ThunderAutoProject::registerRemoteU
   if (!basicCallback)
     return 0;
 
-  RemoteUpdateCallbackFunc callback = [basicCallback](auto, auto, auto, auto) { basicCallback(); };
-
-  m_remoteUpdateSubscribers.emplace(m_nextRemoteUpdateSubscriberId, callback);
-  return m_nextRemoteUpdateSubscriberId++;
+  return registerRemoteUpdateSubscriber(RemoteUpdateCallbackFunc(
+      [basicCallback](const auto&, const auto&, const auto&, const auto&) { basicCallback(); }));
 }
 
 ThunderAutoProject::RemoteUpdateSubscriberID ThunderAutoProject::registerRemoteUpdateSubscriber(
@@ -286,20 +296,23 @@ ThunderAutoProject::RemoteUpdateSubscriberID ThunderAutoProject::registerRemoteU
   if (!callback)
     return 0;
 
+  std::lock_guard<std::recursive_mutex> lk(m_remoteUpdateSubscribersMutex);
+
   m_remoteUpdateSubscribers.emplace(m_nextRemoteUpdateSubscriberId, callback);
   return m_nextRemoteUpdateSubscriberId++;
 }
 
 bool ThunderAutoProject::unregisterRemoteUpdateSubscriber(RemoteUpdateSubscriberID subscriberId) noexcept {
+  // This waits for callbacks that are currently running on the Network Tables thread, so that the subscriber
+  // can be safely destroyed afterwards.
+  std::lock_guard<std::recursive_mutex> lk(m_remoteUpdateSubscribersMutex);
+
   return m_remoteUpdateSubscribers.erase(subscriberId) > 0;
 }
 
-void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampChangedEvent) noexcept {
+void ThunderAutoProject::remoteUpdateReceived() noexcept {
   if (!m_remoteUpdatesEnabled || !isLoaded())
     return;
-
-  const wpi::nt::ConnectionInfo* connectionInfo = timestampChangedEvent.GetConnectionInfo();
-  const std::string remoteIP = connectionInfo ? connectionInfo->remote_ip : "unknown";
 
   auto now = std::chrono::steady_clock::now();
   auto timeSinceInit = now - m_initializeTimestamp;
@@ -307,16 +320,15 @@ void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampCha
     // An update may have already been published to NetworkTables before the robot program started, but we
     // still get the notification. To avoid this issue, we ignore any remote updates received within 10
     // seconds of initialization.
-    ThunderLibLogger::Warn(
-        "Remote update for project '{}' from '{}' skipped: received too soon after initialization", getName(),
-        remoteIP);
+    ThunderLibLogger::Warn("Remote update for project '{}' skipped: received too soon after initialization",
+                           getName());
     return;
   }
 
   std::unique_lock<std::mutex> lock(m_remoteUpdateMutex, std::try_to_lock);
   if (!lock.owns_lock()) {
-    ThunderLibLogger::Warn("Remote update for project '{}' from '{}' skipped: another update is in progress",
-                           getName(), remoteIP);
+    ThunderLibLogger::Warn("Remote update for project '{}' skipped: another update is in progress",
+                           getName());
     return;
   }
 
@@ -325,29 +337,25 @@ void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampCha
     // loop.
     HAL_ControlWord controlWord;
     if (HAL_GetUncachedControlWord(&controlWord) != 0) {
-      ThunderLibLogger::Warn(
-          "Remote update for project '{}' from '{}' skipped: Could not get robot control data", getName(),
-          remoteIP);
+      ThunderLibLogger::Warn("Remote update for project '{}' skipped: Could not get robot control data",
+                             getName());
       return;
     }
 
     if (HAL_ControlWord_IsFMSAttached(controlWord)) {
-      ThunderLibLogger::Warn("Remote update for project '{}' from '{}' skipped: FMS is connected", getName(),
-                             remoteIP);
+      ThunderLibLogger::Warn("Remote update for project '{}' skipped: FMS is connected", getName());
       return;
     }
     if (HAL_ControlWord_IsEnabled(controlWord)) {
-      ThunderLibLogger::Warn("Remote update for project '{}' from '{}' skipped: robot is enabled", getName(),
-                             remoteIP);
+      ThunderLibLogger::Warn("Remote update for project '{}' skipped: robot is enabled", getName());
       return;
     }
   }
 
   wpi::nt::Value stateValue = m_thunderAutoNetworkTable->GetValue(getName());
   if (!stateValue.IsValid() || !stateValue.IsRaw()) {
-    ThunderLibLogger::Warn(
-        "Remote update for project '{}' from '{}' skipped: Could not get project state data", getName(),
-        remoteIP);
+    ThunderLibLogger::Warn("Remote update for project '{}' skipped: Could not get project state data",
+                           getName());
     return;
   }
 
@@ -362,16 +370,13 @@ void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampCha
     newHashes = core::DeserializeThunderAutoProjectStateFromTransmission(stateData, newState);
 
   } catch (const core::ThunderError& e) {
-    ThunderLibLogger::Error("Remote update for project '{}' from '{}' failed: {}", getName(), remoteIP,
-                            e.message());
+    ThunderLibLogger::Error("Remote update for project '{}' failed: {}", getName(), e.message());
     return;
   } catch (const std::exception& e) {
-    ThunderLibLogger::Error("Remote update for project '{}' from '{}' failed: {}", getName(), remoteIP,
-                            e.what());
+    ThunderLibLogger::Error("Remote update for project '{}' failed: {}", getName(), e.what());
     return;
   } catch (...) {
-    ThunderLibLogger::Error("Remote update for project '{}' from '{}' failed: unknown error", getName(),
-                            remoteIP);
+    ThunderLibLogger::Error("Remote update for project '{}' failed: unknown error", getName());
     return;
   }
 
@@ -380,12 +385,11 @@ void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampCha
   const core::ThunderAutoProjectStateDataHashes::Diff stateDiff = newHashes.diff(m_stateHashes);
 
   if (!stateDiff.stateWasChanged) {
-    ThunderLibLogger::Info("Remote update for project '{}' received from '{}' but no changes detected",
-                           getName(), remoteIP);
+    ThunderLibLogger::Info("Remote update for project '{}' received but no changes detected", getName());
     return;
   }
 
-  ThunderLibLogger::Info("Remote update for project '{}' received from '{}'", getName(), remoteIP);
+  ThunderLibLogger::Info("Remote update for project '{}' received", getName());
   // TODO: Notify ThunderAuto about successful remote update.
 
   // Apply new state.
@@ -466,8 +470,7 @@ void ThunderAutoProject::updateAutoModes(const std::unordered_set<std::string>& 
 
   for (const std::string& name : updatedAutoModes) {
     auto it = state.autoModes.find(name);
-    ThunderLibAssert(skeletonIt != state.trajectories.end(),
-                     "Updated auto mode '{}' not found in project state", name);
+    ThunderLibAssert(it != state.autoModes.end(), "Updated auto mode '{}' not found in project state", name);
 
     // Just copy the auto modes.
     m_autoModes[name] = std::make_shared<core::ThunderAutoMode>(it->second);
@@ -483,7 +486,20 @@ void ThunderAutoProject::callUpdateSubscribers(
     const std::unordered_set<std::string>& removedTrajectories,
     const std::unordered_set<std::string>& updatedAutoModes,
     const std::unordered_set<std::string>& removedAutoModes) noexcept {
-  for (auto& [id, callback] : m_remoteUpdateSubscribers) {
+  std::lock_guard<std::recursive_mutex> lk(m_remoteUpdateSubscribersMutex);
+
+  // Callbacks are allowed to register and unregister subscribers, so don't iterate over the map directly.
+  std::vector<RemoteUpdateSubscriberID> subscriberIds;
+  for (const auto& [id, _] : m_remoteUpdateSubscribers) {
+    subscriberIds.push_back(id);
+  }
+
+  for (RemoteUpdateSubscriberID id : subscriberIds) {
+    auto it = m_remoteUpdateSubscribers.find(id);
+    if (it == m_remoteUpdateSubscribers.end())
+      continue;
+
+    const RemoteUpdateCallbackFunc callback = it->second;
     callback(updatedTrajectories, removedTrajectories, updatedAutoModes, removedAutoModes);
   }
 }

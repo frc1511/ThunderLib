@@ -128,10 +128,12 @@ public class ThunderLibJNI {
 
   public static native long ThunderAutoSendableChooser_construct(
       Consumer<ThunderAutoSendableChooser.ChooserSelection> addChoiceToChooser,
+      Consumer<String> removeChoiceFromChooser,
       Consumer<String> publishChooser);
 
   public static native long ThunderAutoSendableChooser_constructWithSmartDashboardKey(
       Consumer<ThunderAutoSendableChooser.ChooserSelection> addChoiceToChooser,
+      Consumer<String> removeChoiceFromChooser,
       Consumer<String> publishChooser,
       String smartDashboardKey);
 
@@ -153,6 +155,8 @@ public class ThunderLibJNI {
 
   public static native boolean ThunderAutoSendableChooser_addAutoModeFromProject(long handle, String projectName,
       String autoModeName);
+
+  public static native void ThunderAutoSendableChooser_processProjectUpdates(long handle);
 
   // public static native ThunderAutoSendableChooser.ChooserSelection
   // ThunderAutoSendableChooser_getSelected(long handle);

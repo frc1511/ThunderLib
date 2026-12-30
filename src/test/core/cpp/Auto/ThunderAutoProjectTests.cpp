@@ -198,6 +198,99 @@ TEST_CASE("ThunderAutoProjectTests.SerializeAndDeserialize", "[ThunderAutoProjec
   CHECK(stateHashes.actionsHash != 0U);
 }
 
+static ThunderAutoProjectStateDataHashes GetTransmittedHashes(const ThunderAutoProjectState& state) {
+  ThunderAutoProjectState deserializedState;
+  return DeserializeThunderAutoProjectStateFromTransmission(
+      SerializeThunderAutoProjectStateForTransmission(state), deserializedState);
+}
+
+TEST_CASE("ThunderAutoProjectTests.HashesDetectReordering", "[ThunderAutoProjectTests]") {
+  ThunderAutoProjectState oldState;
+  CreateExampleProjectState(oldState);
+  oldState.addAction(
+      "group", ThunderAutoAction(ThunderAutoActionType::SEQUENTIAL_ACTION_GROUP, {"action1", "action2"}));
+
+  ThunderAutoProjectState newState = oldState;
+
+  SECTION("Nothing changed") {
+    const auto diff = GetTransmittedHashes(newState).diff(GetTransmittedHashes(oldState));
+    CHECK_FALSE(diff.stateWasChanged);
+  }
+
+  SECTION("Auto mode steps") {
+    auto& steps = newState.autoModes.at("AutoMode1").steps;
+    REQUIRE(steps.size() >= 2);
+    steps.splice(steps.begin(), steps, std::next(steps.begin()));
+
+    const auto diff = GetTransmittedHashes(newState).diff(GetTransmittedHashes(oldState));
+    CHECK(diff.stateWasChanged);
+    CHECK(diff.updatedAutoModes == std::unordered_set<std::string>{"AutoMode1"});
+    CHECK(diff.updatedTrajectories.empty());
+    CHECK_FALSE(diff.actionsWereUpdated);
+  }
+
+  SECTION("Trajectory start and end rotations") {
+    auto& trajectory = newState.trajectories.at("Trajectory1");
+    const CanonicalAngle startRotation = trajectory.startRotation();
+    trajectory.setStartRotation(trajectory.endRotation());
+    trajectory.setEndRotation(startRotation);
+
+    const auto diff = GetTransmittedHashes(newState).diff(GetTransmittedHashes(oldState));
+    CHECK(diff.stateWasChanged);
+    CHECK(diff.updatedTrajectories == std::unordered_set<std::string>{"Trajectory1"});
+    CHECK(diff.updatedAutoModes.empty());
+    CHECK_FALSE(diff.actionsWereUpdated);
+  }
+
+  SECTION("Trajectory point coordinates") {
+    auto& point = newState.trajectories.at("Trajectory1").points().front();
+    point.setPosition(Point2d(point.position().y, point.position().x));
+
+    const auto diff = GetTransmittedHashes(newState).diff(GetTransmittedHashes(oldState));
+    CHECK(diff.updatedTrajectories == std::unordered_set<std::string>{"Trajectory1"});
+  }
+
+  SECTION("Actions in a group") {
+    newState = ThunderAutoProjectState();
+    CreateExampleProjectState(newState);
+    newState.addAction(
+        "group", ThunderAutoAction(ThunderAutoActionType::SEQUENTIAL_ACTION_GROUP, {"action2", "action1"}));
+
+    const auto diff = GetTransmittedHashes(newState).diff(GetTransmittedHashes(oldState));
+    CHECK(diff.stateWasChanged);
+    CHECK(diff.actionsWereUpdated);
+    CHECK(diff.updatedTrajectories.empty());
+    CHECK(diff.updatedAutoModes.empty());
+  }
+}
+
+/**
+ * Old versions of ThunderAuto send hashes that don't change when things are reordered, so the robot must not
+ * rely on them.
+ */
+TEST_CASE("ThunderAutoProjectTests.SentHashesAreIgnored", "[ThunderAutoProjectTests]") {
+  ThunderAutoProjectState state;
+  CreateExampleProjectState(state);
+
+  std::vector<uint8_t> data = SerializeThunderAutoProjectStateForTransmission(state);
+
+  // The data ends with the actions hash (8 bytes), and a checksum (1 byte) of everything before it.
+  std::vector<uint8_t> dataWithOtherHash = data;
+  uint8_t& checksum = dataWithOtherHash.back();
+  for (size_t i = data.size() - 9; i < data.size() - 1; i++) {
+    checksum -= dataWithOtherHash[i];
+    dataWithOtherHash[i] = 0;
+  }
+
+  ThunderAutoProjectState deserializedState1, deserializedState2;
+  const auto hashes = DeserializeThunderAutoProjectStateFromTransmission(data, deserializedState1);
+  auto otherHashes =
+      DeserializeThunderAutoProjectStateFromTransmission(dataWithOtherHash, deserializedState2);
+
+  CHECK(otherHashes.actionsHash == hashes.actionsHash);
+  CHECK_FALSE(otherHashes.diff(hashes).stateWasChanged);
+}
+
 TEST_CASE("ThunderAutoProjectTests.SaveAndLoad", "[ThunderAutoProjectTests]") {
   const std::filesystem::path kTestOutputPath = GetTestOutputPath() / "ProjectTests_SaveAndLoad";
   std::filesystem::create_directory(kTestOutputPath);

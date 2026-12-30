@@ -2,15 +2,32 @@
 #include <ThunderLibDriver/Auto/ThunderAutoSendableChooser.hpp>
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
 #include <ThunderLib/Commands/ThunderAutoModeCommand.hpp>
+#include <wpi/commands2/CommandScheduler.hpp>
 #include <wpi/commands2/Commands.hpp>
 #include <wpi/tunables/Tunables.hpp>
 #include <functional>
 
 namespace thunder {
 
+namespace {
+
+class ChooserUpdater final : public wpi::cmd::Subsystem {
+  driver::ThunderAutoSendableChooser* m_chooser;
+
+ public:
+  explicit ChooserUpdater(driver::ThunderAutoSendableChooser* chooser) : m_chooser(chooser) {}
+
+  void Periodic() override { m_chooser->processProjectUpdates(); }
+
+  std::string GetName() const override { return "ThunderAutoSendableChooser"; }
+};
+
+}  // namespace
+
 ThunderAutoSendableChooser::ThunderAutoSendableChooser() noexcept {
   m_handle = new driver::ThunderAutoSendableChooser(
       std::bind(&ThunderAutoSendableChooser::addChooserSelection, this, std::placeholders::_1),
+      std::bind(&ThunderAutoSendableChooser::removeChooserSelection, this, std::placeholders::_1),
       std::bind(&ThunderAutoSendableChooser::publishChooser, this, std::placeholders::_1));
   m_chooser.AddDefault("Do Nothing", ThunderAutoSendableChooserSelection{});
 }
@@ -18,6 +35,7 @@ ThunderAutoSendableChooser::ThunderAutoSendableChooser() noexcept {
 ThunderAutoSendableChooser::ThunderAutoSendableChooser(std::string_view smartDashboardKey) noexcept {
   m_handle = new driver::ThunderAutoSendableChooser(
       std::bind(&ThunderAutoSendableChooser::addChooserSelection, this, std::placeholders::_1),
+      std::bind(&ThunderAutoSendableChooser::removeChooserSelection, this, std::placeholders::_1),
       std::bind(&ThunderAutoSendableChooser::publishChooser, this, std::placeholders::_1), smartDashboardKey);
   m_chooser.AddDefault("Do Nothing", ThunderAutoSendableChooserSelection{});
 }
@@ -34,6 +52,7 @@ ThunderAutoSendableChooser::ThunderAutoSendableChooser(std::string_view smartDas
 }
 
 ThunderAutoSendableChooser::~ThunderAutoSendableChooser() noexcept {
+  m_updater.reset();
   delete m_handle;
 }
 
@@ -51,6 +70,11 @@ void ThunderAutoSendableChooser::includeProjectSource(std::shared_ptr<ThunderAut
                                                       bool addAllTrajectories /*= false*/) noexcept {
   m_handle->includeProjectSource(project->getHandle(), addAllAutoModes, addAllTrajectories);
   m_includedProjects.emplace(project->getName(), std::move(project));
+
+  if (!m_updater) {
+    m_updater = std::make_unique<ChooserUpdater>(m_handle);
+    wpi::cmd::CommandScheduler::GetInstance().RegisterSubsystem(m_updater.get());
+  }
 }
 
 void ThunderAutoSendableChooser::addAllTrajectoriesFromProject(const std::string& projectName) noexcept {
@@ -122,6 +146,7 @@ wpi::cmd::CommandPtr ThunderAutoSendableChooser::getSelectedCommand() const noex
 }
 
 ThunderAutoSendableChooserSelection ThunderAutoSendableChooser::getSelected() const noexcept {
+  m_handle->processProjectUpdates();
   return m_chooser.GetSelected();
 }
 
@@ -136,6 +161,10 @@ const driver::ThunderAutoSendableChooser* ThunderAutoSendableChooser::getHandle(
 void ThunderAutoSendableChooser::addChooserSelection(
     const driver::ThunderAutoSendableChooserSelection& selection) noexcept {
   m_chooser.Add(selection.itemName, convertChooserSelection(selection));
+}
+
+void ThunderAutoSendableChooser::removeChooserSelection(const std::string& itemName) noexcept {
+  m_chooser.Remove(itemName);
 }
 
 void ThunderAutoSendableChooser::publishChooser(const std::string& key) noexcept {
