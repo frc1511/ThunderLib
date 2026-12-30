@@ -3,7 +3,7 @@
 #include <ThunderLibCore/Error.hpp>
 #include <ThunderLibCore/Math.hpp>
 
-#include <wpi/timestamp.h>
+#include <wpi/util/timestamp.hpp>
 #include <gcem.hpp>
 
 #include <algorithm>
@@ -57,7 +57,7 @@ ThunderAutoTrajectoryPosition ThunderAutoOutputTrajectory::pointIndexToTrajector
 
     if (pointIndex >= segment.startIndex && pointIndex <= segment.endIndex) {  // Found!
       const ThunderAutoOutputTrajectoryPoint& segmentStartPoint = points.at(segment.startIndex);
-      units::meter_t distanceInSegment = point.distance - segmentStartPoint.distance;
+      wpi::units::meter_t distanceInSegment = point.distance - segmentStartPoint.distance;
 
       double position = static_cast<double>(mid) + (distanceInSegment / segment.length);
       return ThunderAutoTrajectoryPosition{position};
@@ -119,7 +119,7 @@ ThunderAutoTrajectoryPosition ThunderAutoPartialOutputTrajectory::pointIndexToTr
 
     if (pointIndex >= segment.startIndex && pointIndex <= segment.endIndex) {  // Found!
       const ThunderAutoPartialOutputTrajectoryPoint& segmentStartPoint = points.at(segment.startIndex);
-      units::meter_t distanceInSegment = point.distance - segmentStartPoint.distance;
+      wpi::units::meter_t distanceInSegment = point.distance - segmentStartPoint.distance;
 
       double position = static_cast<double>(mid) + (distanceInSegment / segment.length);
       return ThunderAutoTrajectoryPosition{position};
@@ -175,7 +175,7 @@ static EquationFunc BuildBezierCurveEquation(const Point2d& startPoint,
     double x = B(startPoint.x(), startControlPoint.x(), endControlPoint.x(), endPoint.x(), t);
     double y = B(startPoint.y(), startControlPoint.y(), endControlPoint.y(), endPoint.y(), t);
 
-    return Point2d(units::meter_t(x), units::meter_t(y));
+    return Point2d(wpi::units::meter_t(x), wpi::units::meter_t(y));
   };
 
   return f;
@@ -190,7 +190,7 @@ static EquationFunc BuildBezierCurveEquation(const Point2d& startPoint,
  *
  * @return Curvature, defined as 1/radius.
  */
-static units::curvature_t MengerCurvature(Point2d a, Point2d b, Point2d c) {
+static wpi::units::curvature_t MengerCurvature(Point2d a, Point2d b, Point2d c) {
   // Side lengths.
   double ab = gcem::hypot(a.x() - b.x(), a.y() - b.y());
   double ac = gcem::hypot(a.x() - c.x(), a.y() - c.y());
@@ -204,14 +204,14 @@ static units::curvature_t MengerCurvature(Point2d a, Point2d b, Point2d c) {
 
   // The radicand can never actually be negative or zero, but floating point math can be weird sometimes.
   if (radicand <= 0.0)
-    return units::curvature_t{0.0};
+    return wpi::units::curvature_t{0.0};
 
   double A = gcem::sqrt(radicand);
 
   // Menger's curvature formula.
   double curvature = (4.0 * A) / (ab * ac * bc);
 
-  return units::curvature_t{curvature};
+  return wpi::units::curvature_t{curvature};
 }
 
 /**
@@ -289,15 +289,15 @@ static void CalculateSegmentCurvatures(ThunderAutoOutputTrajectorySegment& segme
     Point2d position = segment.sampledPoints[i].position;
     Point2d nextPosition = segment.sampledPoints[i + 1].position;
 
-    units::curvature_t curvature = MengerCurvature(previousPosition, position, nextPosition);
+    wpi::units::curvature_t curvature = MengerCurvature(previousPosition, position, nextPosition);
 
     segment.sampledPoints[i].curvature = curvature;
 
     previousPosition = position;
   }
 
-  segment.sampledPoints.front().curvature = units::curvature_t{0.0};
-  segment.sampledPoints.back().curvature = units::curvature_t{0.0};
+  segment.sampledPoints.front().curvature = wpi::units::curvature_t{0.0};
+  segment.sampledPoints.back().curvature = wpi::units::curvature_t{0.0};
 }
 
 /**
@@ -321,7 +321,7 @@ static void ResamplePoints(const ThunderAutoTrajectorySkeletonSettings& settings
     ThunderLibCoreAssert(samples > 0);
     ThunderLibCoreAssert(segment.length == segment.sampledPoints.back().distance);
 
-    units::meter_t deltaDistance = segment.length / static_cast<double>(samples);
+    wpi::units::meter_t deltaDistance = segment.length / static_cast<double>(samples);
 
     const bool isLastSegment = (std::next(segmentIt) == output.segments.end());
     if (isLastSegment) {
@@ -340,11 +340,11 @@ static void ResamplePoints(const ThunderAutoTrajectorySkeletonSettings& settings
     size_t lowerPointIndex = 0;
 
     for (size_t i = 0; i < samples; i++) {
-      units::meter_t d = deltaDistance * i;
+      wpi::units::meter_t d = deltaDistance * i;
 
       size_t upperPointIndex = lowerPointIndex + 1;
 
-      units::curvature_t lowerPointCurvature = segment.sampledPoints[lowerPointIndex].curvature;
+      wpi::units::curvature_t lowerPointCurvature = segment.sampledPoints[lowerPointIndex].curvature;
 
       for (; upperPointIndex < segment.sampledPoints.size() - 1 &&
              segment.sampledPoints[upperPointIndex].distance < d;
@@ -353,8 +353,8 @@ static void ResamplePoints(const ThunderAutoTrajectorySkeletonSettings& settings
       }
       lowerPointIndex = upperPointIndex - 1;
 
-      const units::meter_t& lowerPointDistance = segment.sampledPoints[lowerPointIndex].distance;
-      const units::meter_t& upperPointDistance = segment.sampledPoints[upperPointIndex].distance;
+      const wpi::units::meter_t& lowerPointDistance = segment.sampledPoints[lowerPointIndex].distance;
+      const wpi::units::meter_t& upperPointDistance = segment.sampledPoints[upperPointIndex].distance;
 
       double t = (d - lowerPointDistance) / (upperPointDistance - lowerPointDistance);
 
@@ -376,8 +376,9 @@ static void ResamplePoints(const ThunderAutoTrajectorySkeletonSettings& settings
         point.distance += output.points.back().distance;
       }
 
-      // const units::curvature_t& upperPointCurvature = segment.sampledPoints[upperPointIndex].curvature;
-      // point.curvature = lerp(lowerPointCurvature, upperPointCurvature, t);
+      // const wpi::units::curvature_t& upperPointCurvature =
+      // segment.sampledPoints[upperPointIndex].curvature; point.curvature = lerp(lowerPointCurvature,
+      // upperPointCurvature, t);
 
       if (i != 0 && i != (samples - 1)) {
         point.curvature = lowerPointCurvature;
@@ -408,7 +409,7 @@ static void ResamplePoints(size_t samplesPerMeter, ThunderAutoPartialOutputTraje
     ThunderLibCoreAssert(samples > 0);
     ThunderLibCoreAssert(segment.length == segment.sampledPoints.back().distance);
 
-    units::meter_t deltaDistance = segment.length / static_cast<double>(samples);
+    wpi::units::meter_t deltaDistance = segment.length / static_cast<double>(samples);
 
     const bool isLastSegment = (std::next(segmentIt) == output.segments.end());
     if (isLastSegment) {
@@ -427,7 +428,7 @@ static void ResamplePoints(size_t samplesPerMeter, ThunderAutoPartialOutputTraje
     size_t lowerPointIndex = 0;
 
     for (size_t i = 0; i < samples; i++) {
-      units::meter_t d = deltaDistance * i;
+      wpi::units::meter_t d = deltaDistance * i;
 
       size_t upperPointIndex = lowerPointIndex + 1;
 
@@ -438,8 +439,8 @@ static void ResamplePoints(size_t samplesPerMeter, ThunderAutoPartialOutputTraje
       }
       lowerPointIndex = upperPointIndex - 1;
 
-      const units::meter_t& lowerPointDistance = segment.sampledPoints[lowerPointIndex].distance;
-      const units::meter_t& upperPointDistance = segment.sampledPoints[upperPointIndex].distance;
+      const wpi::units::meter_t& lowerPointDistance = segment.sampledPoints[lowerPointIndex].distance;
+      const wpi::units::meter_t& upperPointDistance = segment.sampledPoints[upperPointIndex].distance;
 
       double t = (d - lowerPointDistance) / (upperPointDistance - lowerPointDistance);
 
@@ -486,7 +487,7 @@ static void ResamplePoints(size_t samplesPerMeter, ThunderAutoPartialOutputTraje
 static void AddWaypointMaxVelocityOverrideConstraints(
     const std::list<ThunderAutoTrajectorySkeletonWaypoint>& waypoints,
     const std::vector<ThunderAutoOutputTrajectorySegment>& segments,
-    std::span<units::meters_per_second_t> maxVelocities) {
+    std::span<wpi::units::meters_per_second_t> maxVelocities) {
   auto waypointIt = waypoints.cbegin();
   auto segmentIt = segments.cbegin();
 
@@ -524,7 +525,7 @@ static void AddWaypointMaxVelocityOverrideConstraints(
 static void AddCentripetalAccelerationMaxVelocityConstraints(
     const ThunderAutoTrajectorySkeletonSettings& settings,
     const ThunderAutoOutputTrajectory& output,
-    std::span<units::meters_per_second_t> maxVelocities) {
+    std::span<wpi::units::meters_per_second_t> maxVelocities) {
   ThunderLibCoreAssert(maxVelocities.size() == output.points.size());
 
   for (size_t i = 0; i < output.points.size(); i++) {
@@ -533,11 +534,11 @@ static void AddCentripetalAccelerationMaxVelocityConstraints(
     double curvature = point.curvature.value();
 
     if (curvature > 0.0) {
-      units::meter_t radius{1.0 / curvature};
+      wpi::units::meter_t radius{1.0 / curvature};
 
       // Maximum velocity that doesn't exceed the centripetal acceleration.
       // v^2 = a_c * r
-      units::meters_per_second_t maxVelocity{
+      wpi::units::meters_per_second_t maxVelocity{
           gcem::sqrt(settings.maxCentripetalAcceleration.value() * radius.value())};
 
       maxVelocities[i] = std::min(maxVelocities[i], maxVelocity);
@@ -608,7 +609,7 @@ static void AddRotationMaxVelocityConstraints(
     const ThunderAutoTrajectorySkeletonSettings& settings,
     const std::map<ThunderAutoTrajectoryPosition, CanonicalAngle>& rotations,
     const ThunderAutoOutputTrajectory& output,
-    std::span<units::meters_per_second_t> maxVelocities) {
+    std::span<wpi::units::meters_per_second_t> maxVelocities) {
   if (rotations.size() < 2) {
     throw InvalidArgumentError::Construct(
         "At least two rotation targets are required to calculate rotation constraints");
@@ -651,7 +652,7 @@ static void AddRotationMaxVelocityConstraints(
      */
     ThunderLibCoreAssert(startOutputIndex <= endOutputIndex);
 
-    units::second_t timeTotal;
+    wpi::units::second_t timeTotal;
     {
       /**
        * Calculate rotation velocity profile to determine the minimum time required to complete the rotation
@@ -659,26 +660,27 @@ static void AddRotationMaxVelocityConstraints(
        */
 
       // Total distance (radians) that the robot is rotating (magnitude).
-      units::radian_t angularDistanceTotal = units::math::abs((endRotation - startRotation).radians());
+      wpi::units::radian_t angularDistanceTotal =
+          wpi::units::math::abs((endRotation - startRotation).radians());
       if (angularDistanceTotal < 1e-6_rad)
         continue;
 
       // Distance (radians) that the robot is rotating at max angular velocity.
-      units::radian_t angularDistanceCruise;
+      wpi::units::radian_t angularDistanceCruise;
 
-      units::radians_per_second_t peakAngularVelocity =
-          units::math::sqrt(settings.maxAngularAcceleration * angularDistanceTotal);
+      wpi::units::radians_per_second_t peakAngularVelocity =
+          wpi::units::math::sqrt(settings.maxAngularAcceleration * angularDistanceTotal);
       if (peakAngularVelocity > settings.maxAngularVelocity) {
         peakAngularVelocity = settings.maxAngularVelocity;
-        units::radian_t angularDistanceAccel =
-            units::math::pow<2>(peakAngularVelocity) / (2.0 * settings.maxAngularAcceleration);
+        wpi::units::radian_t angularDistanceAccel =
+            wpi::units::math::pow<2>(peakAngularVelocity) / (2.0 * settings.maxAngularAcceleration);
         angularDistanceCruise = angularDistanceTotal - 2.0 * angularDistanceAccel;
       } else {
         angularDistanceCruise = 0.0_rad;
       }
 
-      units::second_t timeAccel = peakAngularVelocity / settings.maxAngularAcceleration;
-      units::second_t timeCruise = angularDistanceCruise / peakAngularVelocity;
+      wpi::units::second_t timeAccel = peakAngularVelocity / settings.maxAngularAcceleration;
+      wpi::units::second_t timeCruise = angularDistanceCruise / peakAngularVelocity;
 
       timeTotal = timeAccel + timeCruise + timeAccel;
     }
@@ -698,11 +700,11 @@ static void AddRotationMaxVelocityConstraints(
        * point in the future.
        */
 
-      units::meter_t linearDistanceTotal =
+      wpi::units::meter_t linearDistanceTotal =
           output.points[endOutputIndex].distance - output.points[startOutputIndex].distance;
       ThunderLibCoreAssert(linearDistanceTotal >= 0.0_m);
 
-      units::meters_per_second_t maxLinearVelocity = linearDistanceTotal / timeTotal;
+      wpi::units::meters_per_second_t maxLinearVelocity = linearDistanceTotal / timeTotal;
 
       // Update the maximum velocity for all points in between the start and end output indices.
       for (size_t i = startOutputIndex; i <= endOutputIndex; ++i) {
@@ -721,7 +723,7 @@ static void AddRotationMaxVelocityConstraints(
  * @param output The output trajectory to update with linear velocities.
  */
 static void CalculateLinearVelocities(const ThunderAutoTrajectorySkeletonSettings& settings,
-                                      std::span<const units::meters_per_second_t> maxVelocities,
+                                      std::span<const wpi::units::meters_per_second_t> maxVelocities,
                                       ThunderAutoOutputTrajectory& output) {
   ThunderLibCoreAssert(output.points.size() == maxVelocities.size());
 
@@ -738,9 +740,9 @@ static void CalculateLinearVelocities(const ThunderAutoTrajectorySkeletonSetting
 
     while (i >= offset) {
       ThunderAutoOutputTrajectoryPoint& offsetPoint = output.points[i - offset];
-      units::meter_t offsetDistance = units::math::abs(point.distance - offsetPoint.distance);
-      units::meters_per_second_t velocity = units::math::sqrt(
-          units::math::pow<2>(maxVelocities[i]) + 2.0 * settings.maxLinearAcceleration * offsetDistance);
+      wpi::units::meter_t offsetDistance = wpi::units::math::abs(point.distance - offsetPoint.distance);
+      wpi::units::meters_per_second_t velocity = wpi::units::math::sqrt(
+          wpi::units::math::pow<2>(maxVelocities[i]) + 2.0 * settings.maxLinearAcceleration * offsetDistance);
       if (offsetPoint.linearVelocity <= velocity)
         break;
 
@@ -754,9 +756,9 @@ static void CalculateLinearVelocities(const ThunderAutoTrajectorySkeletonSetting
 
     while ((i + offset) < numPoints) {
       ThunderAutoOutputTrajectoryPoint& offsetPoint = output.points[i + offset];
-      units::meter_t offsetDistance = units::math::abs(point.distance - offsetPoint.distance);
-      units::meters_per_second_t velocity = units::math::sqrt(
-          units::math::pow<2>(maxVelocities[i]) + 2.0 * settings.maxLinearAcceleration * offsetDistance);
+      wpi::units::meter_t offsetDistance = wpi::units::math::abs(point.distance - offsetPoint.distance);
+      wpi::units::meters_per_second_t velocity = wpi::units::math::sqrt(
+          wpi::units::math::pow<2>(maxVelocities[i]) + 2.0 * settings.maxLinearAcceleration * offsetDistance);
       if (offsetPoint.linearVelocity <= velocity)
         break;
 
@@ -777,26 +779,26 @@ static void CalculateTimes(const ThunderAutoTrajectorySkeletonSettings& settings
                            ThunderAutoOutputTrajectory& output) {
   const size_t numPoints = output.points.size();
 
-  units::meter_t lastDistance = 0.0_m;
-  units::meters_per_second_t lastLinearVelocity = 0.0_mps;
-  units::second_t lastTime = 0.0_s;
+  wpi::units::meter_t lastDistance = 0.0_m;
+  wpi::units::meters_per_second_t lastLinearVelocity = 0.0_mps;
+  wpi::units::second_t lastTime = 0.0_s;
 
   for (size_t i = 0; i < numPoints; ++i) {
     ThunderAutoOutputTrajectoryPoint& point = output.points[i];
 
-    units::meter_t currentDistance = point.distance;
-    units::meters_per_second_t currentLinearVelocity = point.linearVelocity;
+    wpi::units::meter_t currentDistance = point.distance;
+    wpi::units::meters_per_second_t currentLinearVelocity = point.linearVelocity;
 
     if (currentLinearVelocity == 0.0_mps && lastLinearVelocity == 0.0_mps) {
       point.time = lastTime;
     } else {
-      units::meter_t distanceChange = currentDistance - lastDistance;
+      wpi::units::meter_t distanceChange = currentDistance - lastDistance;
       ThunderLibCoreAssert(distanceChange > 0.0_m);
 
-      units::second_t deltaTime;
+      wpi::units::second_t deltaTime;
       if (currentLinearVelocity != lastLinearVelocity) {
-        units::meters_per_second_squared_t a =
-            (units::math::pow<2>(currentLinearVelocity) - units::math::pow<2>(lastLinearVelocity)) /
+        wpi::units::meters_per_second_squared_t a =
+            (wpi::units::math::pow<2>(currentLinearVelocity) - wpi::units::math::pow<2>(lastLinearVelocity)) /
             (2.0 * distanceChange);
 
         deltaTime = (currentLinearVelocity - lastLinearVelocity) / a;
@@ -874,28 +876,30 @@ static void CalculateAngularVelocitiesAndRotations(
      */
     ThunderLibCoreAssert(startOutputIndex <= endOutputIndex);
 
-    units::second_t timeTotal = output.points[endOutputIndex].time - output.points[startOutputIndex].time;
+    wpi::units::second_t timeTotal =
+        output.points[endOutputIndex].time - output.points[startOutputIndex].time;
     ThunderLibCoreAssert(timeTotal >= 0.0_s, "Time from point {} to point {} is {} s, which is less than 0",
                          startOutputIndex, endOutputIndex, timeTotal.value());
 
-    units::radian_t distanceTotal = (endRotation - startRotation).radians();
-    units::radian_t distanceTotalMagnitude = units::math::abs(distanceTotal);
+    wpi::units::radian_t distanceTotal = (endRotation - startRotation).radians();
+    wpi::units::radian_t distanceTotalMagnitude = wpi::units::math::abs(distanceTotal);
 
-    units::second_t timeAccel, timeCruise;
-    units::radian_t distanceAccel, distanceCruise;
+    wpi::units::second_t timeAccel, timeCruise;
+    wpi::units::radian_t distanceAccel, distanceCruise;
 
-    units::radians_per_second_squared_t angularAccelMagnitude = settings.maxAngularAcceleration;
-    units::radians_per_second_squared_t angularAccel =
-        units::math::copysign(angularAccelMagnitude, distanceTotal);
+    wpi::units::radians_per_second_squared_t angularAccelMagnitude = settings.maxAngularAcceleration;
+    wpi::units::radians_per_second_squared_t angularAccel =
+        wpi::units::math::copysign(angularAccelMagnitude, distanceTotal);
 
-    units::radians_per_second_t peakAngularVelocity, peakAngularVelocityMagnitude;
+    wpi::units::radians_per_second_t peakAngularVelocity, peakAngularVelocityMagnitude;
 
     // Check triangular profile.
-    units::radians_per_second_t triangularPeakVelocity = (2.0 * distanceTotal) / timeTotal;
-    units::radians_per_second_t triangularPeakVelocityMagnitude = units::math::abs(triangularPeakVelocity);
+    wpi::units::radians_per_second_t triangularPeakVelocity = (2.0 * distanceTotal) / timeTotal;
+    wpi::units::radians_per_second_t triangularPeakVelocityMagnitude =
+        wpi::units::math::abs(triangularPeakVelocity);
 
-    units::radians_per_second_squared_t triangularAccel =
-        (4.0 * distanceTotal) / units::math::pow<2>(timeTotal);
+    wpi::units::radians_per_second_squared_t triangularAccel =
+        (4.0 * distanceTotal) / wpi::units::math::pow<2>(timeTotal);
 
     const bool isTriangularPeakVelocityGood =
         (triangularPeakVelocityMagnitude <= settings.maxAngularVelocity);
@@ -906,7 +910,7 @@ static void CalculateAngularVelocitiesAndRotations(
       peakAngularVelocity = triangularPeakVelocity;
       peakAngularVelocityMagnitude = triangularPeakVelocityMagnitude;
       angularAccel = triangularAccel;
-      angularAccelMagnitude = units::math::abs(angularAccel);
+      angularAccelMagnitude = wpi::units::math::abs(angularAccel);
 
       timeAccel = timeTotal / 2.0;
       timeCruise = 0_s;
@@ -918,7 +922,7 @@ static void CalculateAngularVelocitiesAndRotations(
 
       // Quadratic formula:
 
-      auto discriminant = units::math::pow<2>(timeTotal * angularAccelMagnitude) -
+      auto discriminant = wpi::units::math::pow<2>(timeTotal * angularAccelMagnitude) -
                           4.0 * angularAccelMagnitude * distanceTotalMagnitude;
 
       /**
@@ -931,40 +935,40 @@ static void CalculateAngularVelocitiesAndRotations(
        */
       if (discriminant.value() < 0.0) {  // !isTriangularAccelGood
         ThunderLibCoreAssert(
-            units::math::abs(triangularAccel - angularAccel).value() < 1e-9,
+            wpi::units::math::abs(triangularAccel - angularAccel).value() < 1e-9,
             "Angular velocity profile impossible: triangularAccel: {}, angularAccel: {}, diff: {}",
             triangularAccel.value(), angularAccel.value(), (triangularAccel - angularAccel).value());
 
         discriminant = decltype(discriminant)(0.0);
         angularAccel = triangularAccel;
-        angularAccelMagnitude = units::math::abs(triangularAccel);
+        angularAccelMagnitude = wpi::units::math::abs(triangularAccel);
       }
 
       auto ta = timeTotal * angularAccelMagnitude;
-      auto sqrtDisc = units::math::sqrt(discriminant);
+      auto sqrtDisc = wpi::units::math::sqrt(discriminant);
       if (ta > sqrtDisc) {
         peakAngularVelocityMagnitude = (ta - sqrtDisc) / 2.0;
       } else {
         peakAngularVelocityMagnitude = (ta + sqrtDisc) / 2.0;
       }
-      peakAngularVelocity = units::math::copysign(peakAngularVelocityMagnitude, distanceTotal);
+      peakAngularVelocity = wpi::units::math::copysign(peakAngularVelocityMagnitude, distanceTotal);
 
       timeAccel = peakAngularVelocityMagnitude / angularAccelMagnitude;
       timeCruise = timeTotal - 2.0 * timeAccel;
 
-      distanceAccel = 0.5 * angularAccel * units::math::pow<2>(timeAccel);
+      distanceAccel = 0.5 * angularAccel * wpi::units::math::pow<2>(timeAccel);
       distanceCruise = distanceTotal - 2.0 * distanceAccel;
     }
 
-    units::second_t startTime = output.points[startOutputIndex].time;
+    wpi::units::second_t startTime = output.points[startOutputIndex].time;
     for (size_t i = startOutputIndex; i <= endOutputIndex; i++) {
       ThunderAutoOutputTrajectoryPoint& point = output.points[i];
 
-      units::second_t time = point.time - startTime;
+      wpi::units::second_t time = point.time - startTime;
 
       if (time < timeAccel) {
         // Accelerating
-        point.rotation = startRotation.rotateBy(0.5 * angularAccel * units::math::pow<2>(time));
+        point.rotation = startRotation.rotateBy(0.5 * angularAccel * wpi::units::math::pow<2>(time));
         point.angularVelocity = angularAccel * time;
 
       } else if (time < timeAccel + timeCruise) {
@@ -977,7 +981,7 @@ static void CalculateAngularVelocitiesAndRotations(
         time -= timeAccel + timeCruise;
         point.rotation =
             startRotation.rotateBy(distanceAccel + distanceCruise + (peakAngularVelocity * time) -
-                                   (0.5 * angularAccel * units::math::pow<2>(time)));
+                                   (0.5 * angularAccel * wpi::units::math::pow<2>(time)));
         point.angularVelocity = peakAngularVelocity - (angularAccel * time);
 
       } else {
@@ -1007,7 +1011,7 @@ static void CalculateHeadingsAndChassisSpeeds(ThunderAutoOutputTrajectory& outpu
       currentPointIt->heading = displacement.angle();
     }
 
-    frc::ChassisSpeeds chassisSpeeds{
+    wpi::math::ChassisVelocities chassisSpeeds{
         .vx = currentPointIt->linearVelocity * currentPointIt->heading.cos(),
         .vy = currentPointIt->linearVelocity * currentPointIt->heading.sin(),
         .omega = currentPointIt->angularVelocity,
@@ -1025,9 +1029,9 @@ static void CalculateHeadingsAndChassisSpeeds(ThunderAutoOutputTrajectory& outpu
 static void CalculateCentripetalAccelerations(ThunderAutoOutputTrajectory& output) {
   for (auto& point : output.points) {
     // curvature_t has a weird definition... it's supposed to just be 1/radius.
-    units::unit_t<units::inverse<units::meters>> curvature{point.curvature.value()};
+    wpi::units::unit_t<wpi::units::inverse<wpi::units::meters>> curvature{point.curvature.value()};
 
-    point.centripetalAcceleration = units::math::pow<2>(point.linearVelocity) * curvature;
+    point.centripetalAcceleration = wpi::units::math::pow<2>(point.linearVelocity) * curvature;
   }
 }
 
@@ -1126,7 +1130,7 @@ std::unique_ptr<ThunderAutoOutputTrajectory> BuildThunderAutoOutputTrajectory(
     const ThunderAutoTrajectorySkeleton& skeleton,
     const ThunderAutoOutputTrajectorySettings& settings) {
   std::unique_ptr<ThunderAutoOutputTrajectory> output = std::make_unique<ThunderAutoOutputTrajectory>();
-  output->buildTimestamp = units::second_t(wpi::GetSystemTime());
+  output->buildTimestamp = wpi::units::second_t(wpi::util::GetSystemTime());
 
   const std::list<ThunderAutoTrajectorySkeletonWaypoint>& waypoints = skeleton.points();
   if (waypoints.size() < 2) {
@@ -1155,8 +1159,8 @@ std::unique_ptr<ThunderAutoOutputTrajectory> BuildThunderAutoOutputTrajectory(
 
   ResamplePoints(skeleton.settings(), settings.samplesPerMeter, *output);
 
-  std::vector<units::meters_per_second_t> maxVelocities(output->points.size(),
-                                                        skeleton.settings().maxLinearVelocity);
+  std::vector<wpi::units::meters_per_second_t> maxVelocities(output->points.size(),
+                                                             skeleton.settings().maxLinearVelocity);
 
   AddWaypointMaxVelocityOverrideConstraints(skeleton.points(), output->segments, maxVelocities);
 
@@ -1189,7 +1193,7 @@ std::unique_ptr<ThunderAutoPartialOutputTrajectory> BuildThunderAutoPartialOutpu
     const ThunderAutoOutputTrajectorySettings& settings) {
   std::unique_ptr<ThunderAutoPartialOutputTrajectory> output =
       std::make_unique<ThunderAutoPartialOutputTrajectory>();
-  output->buildTimestamp = units::second_t(wpi::GetSystemTime());
+  output->buildTimestamp = wpi::units::second_t(wpi::util::GetSystemTime());
 
   const std::list<ThunderAutoTrajectorySkeletonWaypoint>& waypoints = skeleton.points();
   if (waypoints.size() < 2) {
@@ -1224,7 +1228,7 @@ std::unique_ptr<ThunderAutoPartialOutputTrajectory> BuildThunderAutoPartialOutpu
   return output;
 }
 
-void from_json(const wpi::json& json, ThunderAutoCSVExportProperties& properties) {
+void from_json(const nlohmann::json& json, ThunderAutoCSVExportProperties& properties) {
   json.at("time").get_to(properties.time);
   json.at("position").get_to(properties.position);
   json.at("linear_velocity").get_to(properties.linearVelocity);
@@ -1238,8 +1242,8 @@ void from_json(const wpi::json& json, ThunderAutoCSVExportProperties& properties
   json.at("centripetal_acceleration").get_to(properties.centripetalAcceleration);
 }
 
-void to_json(wpi::json& json, const ThunderAutoCSVExportProperties& properties) noexcept {
-  json = wpi::json{
+void to_json(nlohmann::json& json, const ThunderAutoCSVExportProperties& properties) noexcept {
+  json = nlohmann::json{
       {"time", properties.time},
       {"position", properties.position},
       {"linear_velocity", properties.linearVelocity},

@@ -18,14 +18,14 @@ void ThunderAutoTrajectorySkeletonWaypoint::HeadingControlPoints::setIncomingPoi
     const Point2d& centerPoint,
     const CanonicalAngle& incomingAngle,
     const double incomingWeight) {
-  m_incomingPoint = centerPoint.extendAtAngle(incomingAngle, units::meter_t(incomingWeight));
+  m_incomingPoint = centerPoint.extendAtAngle(incomingAngle, wpi::units::meter_t(incomingWeight));
 }
 
 void ThunderAutoTrajectorySkeletonWaypoint::HeadingControlPoints::setOutgoingPoint(
     const Point2d& centerPoint,
     const CanonicalAngle& outgoingAngle,
     const double outgoingWeight) {
-  m_outgoingPoint = centerPoint.extendAtAngle(outgoingAngle, units::meter_t(outgoingWeight));
+  m_outgoingPoint = centerPoint.extendAtAngle(outgoingAngle, wpi::units::meter_t(outgoingWeight));
 }
 
 ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles::HeadingAngles(
@@ -151,7 +151,7 @@ ThunderAutoTrajectorySkeletonWaypoint::ThunderAutoTrajectorySkeletonWaypoint(Poi
 
 ThunderAutoTrajectorySkeletonWaypoint::ThunderAutoTrajectorySkeletonWaypoint(
     Point2d position,
-    units::meters_per_second_t velocityOverride,
+    wpi::units::meters_per_second_t velocityOverride,
     HeadingAngles headings,
     HeadingWeights headingWeights)
     : m_position(position), m_headingWeights(headingWeights) {
@@ -261,7 +261,7 @@ void ThunderAutoTrajectorySkeletonWaypoint::setStopRotation(const CanonicalAngle
 }
 
 void ThunderAutoTrajectorySkeletonWaypoint::setMaxVelocityOverride(
-    units::meters_per_second_t velocity) noexcept {
+    wpi::units::meters_per_second_t velocity) noexcept {
   velocity = std::clamp(velocity, 0_mps, 7_mps);
 
   const bool wasStopped = isStopped();
@@ -410,8 +410,8 @@ ThunderAutoTrajectoryBehavior ThunderAutoTrajectorySkeleton::getBehavior() const
   const ThunderAutoTrajectorySkeletonWaypoint& first = front();
   const ThunderAutoTrajectorySkeletonWaypoint& last = back();
 
-  frc::Pose2d startPose{first.position().x, first.position().y, m_startRotation};
-  frc::Pose2d endPose{last.position().x, last.position().y, m_endRotation};
+  wpi::math::Pose2d startPose{first.position().x, first.position().y, m_startRotation};
+  wpi::math::Pose2d endPose{last.position().x, last.position().y, m_endRotation};
 
   return ThunderAutoTrajectoryBehavior(startPose, endPose);
 }
@@ -450,12 +450,12 @@ const ThunderAutoTrajectoryRotation& ThunderAutoTrajectorySkeleton::getRotation(
 
 void ThunderAutoTrajectorySkeleton::reverseDirection() {
   struct RotationAtCoordinate {
-    units::meter_t newDistance;
+    wpi::units::meter_t newDistance;
     CanonicalAngle rotation;
   };
 
   struct ActionAtCoordinate {
-    units::meter_t newDistance;
+    wpi::units::meter_t newDistance;
     std::string action;
   };
 
@@ -469,19 +469,19 @@ void ThunderAutoTrajectorySkeleton::reverseDirection() {
   ThunderLibCoreAssert(builtTrajectory != nullptr);
   ThunderLibCoreAssert(!builtTrajectory->points.empty());
 
-  const units::meter_t originalTrajectoryDistance = builtTrajectory->totalDistance;
+  const wpi::units::meter_t originalTrajectoryDistance = builtTrajectory->totalDistance;
 
   for (const auto& [position, rotation] : m_rotations) {
     size_t pointIndex = builtTrajectory->trajectoryPositionToPointIndex(position);
     ThunderLibCoreAssert(pointIndex < builtTrajectory->points.size());
-    units::meter_t distance = builtTrajectory->points[pointIndex].distance;
+    wpi::units::meter_t distance = builtTrajectory->points[pointIndex].distance;
     rotations.push_back(RotationAtCoordinate{originalTrajectoryDistance - distance, rotation.angle});
   }
 
   for (const auto& [position, action] : m_actions) {
     size_t pointIndex = builtTrajectory->trajectoryPositionToPointIndex(position);
     ThunderLibCoreAssert(pointIndex < builtTrajectory->points.size());
-    units::meter_t distance = builtTrajectory->points[pointIndex].distance;
+    wpi::units::meter_t distance = builtTrajectory->points[pointIndex].distance;
     actions.push_back(ActionAtCoordinate{originalTrajectoryDistance - distance, action.action});
   }
 
@@ -504,7 +504,7 @@ void ThunderAutoTrajectorySkeleton::reverseDirection() {
 
   builtTrajectory = BuildThunderAutoPartialOutputTrajectory(*this, kPreviewOutputTrajectorySettings);
 
-  const units::meter_t newTrajectoryDistance = builtTrajectory->totalDistance;
+  const wpi::units::meter_t newTrajectoryDistance = builtTrajectory->totalDistance;
 
   if (!DoubleEquals(newTrajectoryDistance.value(), originalTrajectoryDistance.value(), 1e-3)) {
     throw LogicError::Construct(
@@ -512,11 +512,11 @@ void ThunderAutoTrajectorySkeleton::reverseDirection() {
         originalTrajectoryDistance.value(), newTrajectoryDistance.value());
   }
 
-  auto findClosestPoint = [&](units::meter_t distance) {
+  auto findClosestPoint = [&](wpi::units::meter_t distance) {
     auto closestPointIt =
         std::lower_bound(builtTrajectory->points.begin(), builtTrajectory->points.end(), distance,
                          [](const ThunderAutoPartialOutputTrajectoryPoint& point,
-                            const units::meter_t& distance) { return point.distance < distance; });
+                            const wpi::units::meter_t& distance) { return point.distance < distance; });
     return closestPointIt;
   };
 
@@ -551,7 +551,7 @@ void ThunderAutoTrajectorySkeleton::reverseDirection() {
 }
 
 void ThunderAutoTrajectorySkeleton::separateRotations(
-    units::meter_t minSeparationDistance,
+    wpi::units::meter_t minSeparationDistance,
     const ThunderAutoPartialOutputTrajectory* trajectoryPositionData) {
   if (!trajectoryPositionData) {
     throw InvalidArgumentError::Construct("Trajectory position data is null");
@@ -602,37 +602,37 @@ void ThunderAutoTrajectorySkeleton::separateRotations(
         trajectoryPositionData->points.at(segmentStartPointIndex);
     const ThunderAutoPartialOutputTrajectoryPoint& segmentEndPoint =
         trajectoryPositionData->points.at(segmentEndPointIndex);
-    units::meter_t segmentDistance = segmentEndPoint.distance - segmentStartPoint.distance;
+    wpi::units::meter_t segmentDistance = segmentEndPoint.distance - segmentStartPoint.distance;
     ThunderLibCoreAssert(segmentDistance > 0.0_m);
 
     const size_t numSegmentRotations = segment.rotationIts.size() + 1;
     if (numSegmentRotations == 1)
       continue;
 
-    const units::meter_t segmentMinSeparationDistance =
+    const wpi::units::meter_t segmentMinSeparationDistance =
         std::min(minSeparationDistance, segmentDistance / static_cast<double>(numSegmentRotations));
-    const units::meter_t segmentTotalFreeDistance =
+    const wpi::units::meter_t segmentTotalFreeDistance =
         segmentDistance - (segmentMinSeparationDistance * numSegmentRotations);
 
-    units::meter_t segmentRemainingFreeDistance = segmentTotalFreeDistance;
+    wpi::units::meter_t segmentRemainingFreeDistance = segmentTotalFreeDistance;
 
     size_t lastPointIndex = segmentStartPointIndex;
-    units::meter_t lastPositionDistance = segmentStartPoint.distance;
+    wpi::units::meter_t lastPositionDistance = segmentStartPoint.distance;
 
     // TODO: Make separation better by iterating inwards from both ends instead of iterating start->end.
     for (auto rotationIt : segment.rotationIts) {
       const size_t pointIndex = trajectoryPositionData->trajectoryPositionToPointIndex(rotationIt->first);
       const ThunderAutoPartialOutputTrajectoryPoint& point = trajectoryPositionData->points.at(pointIndex);
-      units::meter_t positionDistance = point.distance;
+      wpi::units::meter_t positionDistance = point.distance;
 
-      units::meter_t deltaDistance = positionDistance - lastPositionDistance;
+      wpi::units::meter_t deltaDistance = positionDistance - lastPositionDistance;
 
       ThunderLibCoreAssert(deltaDistance >= 0.0_m);
 
       if (deltaDistance <= segmentMinSeparationDistance) {
         positionDistance = lastPositionDistance + segmentMinSeparationDistance;
       } else {
-        units::meter_t addedDistance = deltaDistance - segmentMinSeparationDistance;
+        wpi::units::meter_t addedDistance = deltaDistance - segmentMinSeparationDistance;
         if (addedDistance > segmentRemainingFreeDistance) {
           deltaDistance = segmentMinSeparationDistance + segmentRemainingFreeDistance;
           segmentRemainingFreeDistance = 0.0_m;
@@ -643,9 +643,10 @@ void ThunderAutoTrajectorySkeleton::separateRotations(
       }
 
       auto lastPointIt = trajectoryPositionData->points.begin() + lastPointIndex;
-      auto newPointIt = std::lower_bound(lastPointIt, trajectoryPositionData->points.end(), positionDistance,
-                                         [](const ThunderAutoPartialOutputTrajectoryPoint& point,
-                                            units::meter_t distance) { return point.distance < distance; });
+      auto newPointIt =
+          std::lower_bound(lastPointIt, trajectoryPositionData->points.end(), positionDistance,
+                           [](const ThunderAutoPartialOutputTrajectoryPoint& point,
+                              wpi::units::meter_t distance) { return point.distance < distance; });
 
       size_t newPointIndex = newPointIt - trajectoryPositionData->points.begin();
 
@@ -717,36 +718,40 @@ void ThunderAutoTrajectorySkeleton::shiftRotationAndActionPositions(
   m_actions = std::move(newActions);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles& angles) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json,
+                    const ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles& angles) {
+  json = nlohmann::json{
       {"incoming_angle", angles.incomingAngle()},
       {"outgoing_angle", angles.outgoingAngle()},
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles& angles) {
+static void from_json(const nlohmann::json& json,
+                      ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles& angles) {
   CanonicalAngle incoming, outgoing;
   json.at("incoming_angle").get_to(incoming);
   json.at("outgoing_angle").get_to(outgoing);
   angles = ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles(incoming, outgoing);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights& weights) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json,
+                    const ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights& weights) {
+  json = nlohmann::json{
       {"incoming_weight", weights.incomingWeight()},
       {"outgoing_weight", weights.outgoingWeight()},
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights& weights) {
+static void from_json(const nlohmann::json& json,
+                      ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights& weights) {
   double incomingWeight, outgoingWeight;
   json.at("incoming_weight").get_to(incomingWeight);
   json.at("outgoing_weight").get_to(outgoingWeight);
   weights = ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights(incomingWeight, outgoingWeight);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonWaypoint& point) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoTrajectorySkeletonWaypoint& point) {
+  json = nlohmann::json{
       {"position", point.position()},
       {"headings", point.headings()},
       {"heading_weights", point.headingWeights()},
@@ -765,13 +770,13 @@ static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonWaypoint
   }
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonWaypoint& point) {
+static void from_json(const nlohmann::json& json, ThunderAutoTrajectorySkeletonWaypoint& point) {
   point = ThunderAutoTrajectorySkeletonWaypoint();
 
   if (json.contains("max_velocity_override")) {
     double maxVelocityOverride;
     json.at("max_velocity_override").get_to(maxVelocityOverride);
-    point.setMaxVelocityOverride(units::meters_per_second_t(maxVelocityOverride));
+    point.setMaxVelocityOverride(wpi::units::meters_per_second_t(maxVelocityOverride));
 
     if (point.isStopped()) {
       CanonicalAngle stopRotation;
@@ -811,8 +816,8 @@ static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonWaypoi
   }
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonSettings& settings) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoTrajectorySkeletonSettings& settings) {
+  json = nlohmann::json{
       {"max_linear_velocity", settings.maxLinearVelocity.value()},
       {"max_linear_accel", settings.maxLinearAcceleration.value()},
       {"max_centripetal_accel", settings.maxCentripetalAcceleration.value()},
@@ -821,7 +826,7 @@ static void to_json(wpi::json& json, const ThunderAutoTrajectorySkeletonSettings
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonSettings& settings) {
+static void from_json(const nlohmann::json& json, ThunderAutoTrajectorySkeletonSettings& settings) {
   settings = ThunderAutoTrajectorySkeletonSettings();
 
   double maxLinearVelocity, maxLinearAccel, maxCentripetalAccel, maxAngularVelocity, maxAngularAccel;
@@ -831,11 +836,11 @@ static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonSettin
   json.at("max_angular_velocity").get_to(maxAngularVelocity);
   json.at("max_angular_accel").get_to(maxAngularAccel);
 
-  settings.maxLinearVelocity = units::meters_per_second_t(maxLinearVelocity);
-  settings.maxLinearAcceleration = units::meters_per_second_squared_t(maxLinearAccel);
-  settings.maxCentripetalAcceleration = units::meters_per_second_squared_t(maxCentripetalAccel);
-  settings.maxAngularVelocity = units::radians_per_second_t(maxAngularVelocity);
-  settings.maxAngularAcceleration = units::radians_per_second_squared_t(maxAngularAccel);
+  settings.maxLinearVelocity = wpi::units::meters_per_second_t(maxLinearVelocity);
+  settings.maxLinearAcceleration = wpi::units::meters_per_second_squared_t(maxLinearAccel);
+  settings.maxCentripetalAcceleration = wpi::units::meters_per_second_squared_t(maxCentripetalAccel);
+  settings.maxAngularVelocity = wpi::units::radians_per_second_t(maxAngularVelocity);
+  settings.maxAngularAcceleration = wpi::units::radians_per_second_squared_t(maxAngularAccel);
 }
 
 // Wrapper for pre-2026 settings to distinguish between from_json functions.
@@ -843,7 +848,8 @@ struct ThunderAutoTrajectorySkeletonSettingsPre2026 {
   ThunderAutoTrajectorySkeletonSettings settings;
 };
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonSettingsPre2026& settingsWrapper) {
+static void from_json(const nlohmann::json& json,
+                      ThunderAutoTrajectorySkeletonSettingsPre2026& settingsWrapper) {
   ThunderAutoTrajectorySkeletonSettings& settings = settingsWrapper.settings;
   settings = ThunderAutoTrajectorySkeletonSettings();
 
@@ -852,32 +858,32 @@ static void from_json(const wpi::json& json, ThunderAutoTrajectorySkeletonSettin
   json.at("max_linear_accel").get_to(maxLinearAccel);
   json.at("max_centripetal_accel").get_to(maxCentripetalAccel);
 
-  settings.maxLinearVelocity = units::meters_per_second_t(maxLinearVelocity);
-  settings.maxLinearAcceleration = units::meters_per_second_squared_t(maxLinearAccel);
-  settings.maxCentripetalAcceleration = units::meters_per_second_squared_t(maxCentripetalAccel);
+  settings.maxLinearVelocity = wpi::units::meters_per_second_t(maxLinearVelocity);
+  settings.maxLinearAcceleration = wpi::units::meters_per_second_squared_t(maxLinearAccel);
+  settings.maxCentripetalAcceleration = wpi::units::meters_per_second_squared_t(maxCentripetalAccel);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectoryPosition& position) {
+static void to_json(nlohmann::json& json, const ThunderAutoTrajectoryPosition& position) {
   json = (double)position.position;
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectoryPosition& position) {
+static void from_json(const nlohmann::json& json, ThunderAutoTrajectoryPosition& position) {
   double pos;
   json.get_to(pos);
   position.position = pos;
 }
 
 template <typename T>
-static void to_json(wpi::json& json, const ThunderAutoPositionedTrajectoryItemList<T>& list) {
+static void to_json(nlohmann::json& json, const ThunderAutoPositionedTrajectoryItemList<T>& list) {
   for (const auto& [pos, item] : list) {
-    wpi::json itemJson;
+    nlohmann::json itemJson;
     to_json(itemJson, item);
-    json.push_back(wpi::json{{"position", pos}, {"item", itemJson}});
+    json.push_back(nlohmann::json{{"position", pos}, {"item", itemJson}});
   }
 }
 
 template <typename T>
-static void from_json(const wpi::json& json, ThunderAutoPositionedTrajectoryItemList<T>& list) {
+static void from_json(const nlohmann::json& json, ThunderAutoPositionedTrajectoryItemList<T>& list) {
   for (const auto& entry : json) {
     ThunderAutoTrajectoryPosition pos;
     entry.at("position").get_to(pos);
@@ -887,29 +893,29 @@ static void from_json(const wpi::json& json, ThunderAutoPositionedTrajectoryItem
   }
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectoryRotation& rotation) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoTrajectoryRotation& rotation) {
+  json = nlohmann::json{
       {"angle", rotation.angle},
       {"editor_locked", rotation.editorLocked},
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectoryRotation& rotation) {
+static void from_json(const nlohmann::json& json, ThunderAutoTrajectoryRotation& rotation) {
   json.at("angle").get_to(rotation.angle);
   if (json.contains("editor_locked")) {
     json.at("editor_locked").get_to(rotation.editorLocked);
   }
 }
 
-static void to_json(wpi::json& json, const ThunderAutoTrajectoryAction& action) {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoTrajectoryAction& action) {
+  json = nlohmann::json{
       {"action", action.action},
       {"editor_locked", action.editorLocked},
       // TODO: zone end position
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoTrajectoryAction& action) {
+static void from_json(const nlohmann::json& json, ThunderAutoTrajectoryAction& action) {
   json.at("action").get_to(action.action);
   if (json.contains("editor_locked")) {
     json.at("editor_locked").get_to(action.editorLocked);
@@ -917,8 +923,8 @@ static void from_json(const wpi::json& json, ThunderAutoTrajectoryAction& action
   // TODO: zone end position
 }
 
-void to_json(wpi::json& json, const ThunderAutoTrajectorySkeleton& trajectory) {
-  json = wpi::json{
+void to_json(nlohmann::json& json, const ThunderAutoTrajectorySkeleton& trajectory) {
+  json = nlohmann::json{
       {"settings", trajectory.settings()},
       {"points", trajectory.points()},
       {"start_rotation", trajectory.startRotation()},
@@ -956,7 +962,7 @@ void to_json(wpi::json& json, const ThunderAutoTrajectorySkeleton& trajectory) {
   }
 }
 
-void ThunderAutoTrajectorySkeleton::fromJson(const wpi::json& json) {
+void ThunderAutoTrajectorySkeleton::fromJson(const nlohmann::json& json) {
   json.at("settings").get_to(m_settings);
   json.at("points").get_to(m_points);
 
@@ -991,7 +997,7 @@ void ThunderAutoTrajectorySkeleton::fromJson(const wpi::json& json) {
   }
 }
 
-void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const wpi::json& json,
+void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const nlohmann::json& json,
                                                     std::span<std::string> availableActions,
                                                     std::span<std::string> availableWaypointLinks) {
   struct PositionedRotation {
@@ -1013,17 +1019,17 @@ void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const wpi::json& json,
   std::list<PositionedAction> positionedActions;
 
   if (json.contains("points")) {
-    wpi::json pointsJson = json.at("points");
+    nlohmann::json pointsJson = json.at("points");
 
     // Waypoints
     size_t pointIndex = 0;
-    for (const wpi::json& pointJson : pointsJson) {
+    for (const nlohmann::json& pointJson : pointsJson) {
       ThunderAutoTrajectorySkeletonWaypoint point;
 
       double x, y;
       pointJson.at("x").get_to(x);
       pointJson.at("y").get_to(y);
-      Point2d position = {units::meter_t(x), units::meter_t(y)};
+      Point2d position = {wpi::units::meter_t(x), wpi::units::meter_t(y)};
       point.setPosition(position);
 
       bool stop = false;
@@ -1039,8 +1045,8 @@ void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const wpi::json& json,
       if (pointJson.contains("h1")) {
         pointJson.at("h1").get_to(outgoingHeadingRadians);
       }
-      CanonicalAngle incomingHeading = units::radian_t(incomingHeadingRadians);
-      CanonicalAngle outgoingHeading = units::radian_t(outgoingHeadingRadians);
+      CanonicalAngle incomingHeading = wpi::units::radian_t(incomingHeadingRadians);
+      CanonicalAngle outgoingHeading = wpi::units::radian_t(outgoingHeadingRadians);
       ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings(incomingHeading, outgoingHeading);
       point.setHeadings(headings);
 
@@ -1063,7 +1069,7 @@ void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const wpi::json& json,
       if (pointJson.contains("rotation")) {
         pointJson.at("rotation").get_to(rotationRadians);
       }
-      CanonicalAngle rotation = units::radian_t(rotationRadians);
+      CanonicalAngle rotation = wpi::units::radian_t(rotationRadians);
 
       double segmentRotationPercent = 1.0;
 
@@ -1154,7 +1160,7 @@ void ThunderAutoTrajectorySkeleton::fromJsonPre2026(const wpi::json& json,
   }
 }
 
-void from_json(const wpi::json& json, ThunderAutoTrajectorySkeleton& trajectory) {
+void from_json(const nlohmann::json& json, ThunderAutoTrajectorySkeleton& trajectory) {
   trajectory = ThunderAutoTrajectorySkeleton(json);
 }
 

@@ -1,5 +1,5 @@
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
-#include <frc2/command/CommandScheduler.h>
+#include <wpi/commands2/CommandScheduler.hpp>
 
 namespace thunder {
 
@@ -33,11 +33,11 @@ ThunderAutoTrajectoryCommand::ThunderAutoTrajectoryCommand(const std::string& tr
 
   // Get stop action commands.
   {
-    const std::map<units::time::second_t, std::string> stopActions = m_trajectory->getStopActions();
+    const std::map<wpi::units::time::second_t, std::string> stopActions = m_trajectory->getStopActions();
 
     for (const auto& [stopTime, actionName] : stopActions) {
       if (!actionName.empty()) {
-        frc2::CommandPtr stopCommand = m_project->getActionCommand(actionName);
+        wpi::cmd::CommandPtr stopCommand = m_project->getActionCommand(actionName);
         m_stopActionCommands.push_back(StopActionCommand{stopTime, std::move(stopCommand)});
       }
     }
@@ -45,10 +45,10 @@ ThunderAutoTrajectoryCommand::ThunderAutoTrajectoryCommand(const std::string& tr
 
   // Get positioned action commands.
   {
-    const std::multimap<units::time::second_t, std::string>& actions = m_trajectory->getActions();
+    const std::multimap<wpi::units::time::second_t, std::string>& actions = m_trajectory->getActions();
 
     for (const auto& [actionTime, actionName] : actions) {
-      frc2::CommandPtr actionCommand = m_project->getActionCommand(actionName);
+      wpi::cmd::CommandPtr actionCommand = m_project->getActionCommand(actionName);
       m_positionedActionCommands.push_back(PositionedActionCommand{actionTime, std::move(actionCommand)});
     }
   }
@@ -62,13 +62,13 @@ void ThunderAutoTrajectoryCommand::Initialize() {
   if (!isValid())
     return;
 
-  m_alliance = frc::DriverStation::GetAlliance();
+  m_alliance = wpi::MatchState::GetAlliance();
 
   if (m_shouldResetPose && m_runnerProperties.resetPose) {
-    frc::Pose2d initialTrajectoryPose = m_trajectory->getInitialState().pose;
+    wpi::math::Pose2d initialTrajectoryPose = m_trajectory->getInitialState().pose;
 
-    frc::Pose2d initialPose = flipPoseForAlliance(
-        initialTrajectoryPose, m_alliance, m_project->getFieldSymmetry(), m_project->getFieldDimensions());
+    wpi::math::Pose2d initialPose =
+        flipPoseForAlliance(initialTrajectoryPose, m_alliance, m_project->getFieldSymmetry());
 
     m_runnerProperties.resetPose(initialPose);
   }
@@ -134,17 +134,17 @@ bool ThunderAutoTrajectoryCommand::IsFinished() {
 void ThunderAutoTrajectoryCommand::beginStartAction() {
   m_executionState = ExecutionState::START_ACTIONS;
 
-  frc2::CommandScheduler::GetInstance().Schedule(m_startActionCommand);
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(m_startActionCommand);
 }
 
 void ThunderAutoTrajectoryCommand::executeStartAction() {
-  if (!frc2::CommandScheduler::GetInstance().IsScheduled(m_startActionCommand)) {
+  if (!wpi::cmd::CommandScheduler::GetInstance().IsScheduled(m_startActionCommand)) {
     beginFollowTrajectory();
   }
 }
 
 void ThunderAutoTrajectoryCommand::endStartAction(bool interrupted) {
-  frc2::CommandScheduler::GetInstance().Cancel(m_startActionCommand);
+  wpi::cmd::CommandScheduler::GetInstance().Cancel(m_startActionCommand);
 }
 
 void ThunderAutoTrajectoryCommand::beginFollowTrajectory() {
@@ -165,7 +165,7 @@ void ThunderAutoTrajectoryCommand::resumeFollowTrajectory() {
 }
 
 void ThunderAutoTrajectoryCommand::executeFollowTrajectory() {
-  units::second_t trajectoryTime = m_timer.Get();
+  wpi::units::second_t trajectoryTime = m_timer.Get();
 
   // Process stop points.
 
@@ -183,7 +183,7 @@ void ThunderAutoTrajectoryCommand::executeFollowTrajectory() {
 
   while ((m_nextAction != m_positionedActionCommands.end()) &&
          (trajectoryTime >= m_nextAction->actionTime - 20_ms)) {
-    frc2::CommandScheduler::GetInstance().Schedule(m_nextAction->command);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(m_nextAction->command);
     m_runningActions.push_back(m_nextAction);
     m_nextAction++;
   }
@@ -192,7 +192,7 @@ void ThunderAutoTrajectoryCommand::executeFollowTrajectory() {
   for (const PositionedActionIterator& actionIt : m_runningActions) {
     const auto& [_, actionCommand] = *actionIt;
 
-    if (!frc2::CommandScheduler::GetInstance().IsScheduled(actionCommand)) {
+    if (!wpi::cmd::CommandScheduler::GetInstance().IsScheduled(actionCommand)) {
       doneRunningActions.push_back(actionIt);
     }
   }
@@ -215,13 +215,12 @@ void ThunderAutoTrajectoryCommand::executeFollowTrajectory() {
   TrajectoryState state = m_trajectory->sample(trajectoryTime);
 
   const FieldSymmetry fieldSymmetry = m_project->getFieldSymmetry();
-  const FieldDimensions fieldDimensions = m_project->getFieldDimensions();
 
-  frc::Pose2d currentPose = m_runnerProperties.getPose();
-  frc::Pose2d targetPose = flipPoseForAlliance(state.pose, m_alliance, fieldSymmetry, fieldDimensions);
-  frc::Rotation2d heading = flipAngleForAlliance(state.heading, m_alliance, fieldSymmetry);
+  wpi::math::Pose2d currentPose = m_runnerProperties.getPose();
+  wpi::math::Pose2d targetPose = flipPoseForAlliance(state.pose, m_alliance, fieldSymmetry);
+  wpi::math::Rotation2d heading = flipAngleForAlliance(state.heading, m_alliance, fieldSymmetry);
 
-  units::meters_per_second_t linearVelocity = state.linearVelocity;
+  wpi::units::meters_per_second_t linearVelocity = state.linearVelocity;
 
   TrajectoryRunnerProperties::DriveControllerInputData controllerData{currentPose, targetPose, heading,
                                                                       linearVelocity};
@@ -233,8 +232,9 @@ void ThunderAutoTrajectoryCommand::executeFollowTrajectory() {
     return;
   }
 
-  frc::ChassisSpeeds velocities = m_runnerProperties.controller->Calculate(
-      currentPose, frc::Pose2d(targetPose.Translation(), heading), linearVelocity, targetPose.Rotation());
+  wpi::math::ChassisVelocities velocities = m_runnerProperties.controller->Calculate(
+      currentPose, wpi::math::Pose2d(targetPose.Translation(), heading), linearVelocity,
+      targetPose.Rotation());
 
   if (m_runnerProperties.setSpeeds) {
     m_runnerProperties.setSpeeds(velocities);
@@ -251,7 +251,7 @@ void ThunderAutoTrajectoryCommand::endFollowTrajectory(bool interrupted) {
 
   for (const PositionedActionIterator& actionIt : m_runningActions) {
     const auto& [_, actionCommand] = *actionIt;
-    frc2::CommandScheduler::GetInstance().Cancel(actionCommand);
+    wpi::cmd::CommandScheduler::GetInstance().Cancel(actionCommand);
   }
 }
 
@@ -260,54 +260,53 @@ void ThunderAutoTrajectoryCommand::beginStopped() {
 
   m_timer.Stop();
 
-  frc2::CommandScheduler::GetInstance().Schedule(m_nextStop->command);
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(m_nextStop->command);
 }
 
 void ThunderAutoTrajectoryCommand::executeStopped() {
-  const frc2::CommandPtr& stopActionCommand = m_nextStop->command;
+  const wpi::cmd::CommandPtr& stopActionCommand = m_nextStop->command;
 
-  if (!frc2::CommandScheduler::GetInstance().IsScheduled(stopActionCommand)) {
+  if (!wpi::cmd::CommandScheduler::GetInstance().IsScheduled(stopActionCommand)) {
     m_nextStop++;
     resumeFollowTrajectory();
   }
 }
 
 void ThunderAutoTrajectoryCommand::endStopped(bool interrupted) {
-  frc2::CommandScheduler::GetInstance().Cancel(m_nextStop->command);
+  wpi::cmd::CommandScheduler::GetInstance().Cancel(m_nextStop->command);
 }
 
 void ThunderAutoTrajectoryCommand::beginEndAction() {
   m_executionState = ExecutionState::END_ACTIONS;
 
-  frc2::CommandScheduler::GetInstance().Schedule(m_endActionCommand);
+  wpi::cmd::CommandScheduler::GetInstance().Schedule(m_endActionCommand);
 }
 
 void ThunderAutoTrajectoryCommand::executeEndAction() {
-  if (!frc2::CommandScheduler::GetInstance().IsScheduled(m_endActionCommand)) {
+  if (!wpi::cmd::CommandScheduler::GetInstance().IsScheduled(m_endActionCommand)) {
     m_executionState = ExecutionState::FINISHED;
   }
 }
 
 void ThunderAutoTrajectoryCommand::endEndAction(bool interrupted) {
-  frc2::CommandScheduler::GetInstance().Cancel(m_endActionCommand);
+  wpi::cmd::CommandScheduler::GetInstance().Cancel(m_endActionCommand);
 }
 
 void ThunderAutoTrajectoryCommand::stopRobot() {
   if (m_runnerProperties.setSpeeds) {
-    m_runnerProperties.setSpeeds(frc::ChassisSpeeds{});
+    m_runnerProperties.setSpeeds(wpi::math::ChassisVelocities{});
   } else if (m_runnerProperties.setSpeedsWithDiagnostics) {
-    m_runnerProperties.setSpeedsWithDiagnostics(frc::ChassisSpeeds{},
+    m_runnerProperties.setSpeedsWithDiagnostics(wpi::math::ChassisVelocities{},
                                                 TrajectoryRunnerProperties::DriveControllerInputData{});
   } else if (m_runnerProperties.stop) {
     m_runnerProperties.stop();
   }
 }
 
-CanonicalAngle ThunderAutoTrajectoryCommand::flipAngleForAlliance(
-    CanonicalAngle originalAngle,
-    std::optional<frc::DriverStation::Alliance> alliance,
-    FieldSymmetry fieldSymmetry) {
-  bool isRed = alliance.has_value() && (alliance.value() == frc::DriverStation::Alliance::kRed);
+CanonicalAngle ThunderAutoTrajectoryCommand::flipAngleForAlliance(CanonicalAngle originalAngle,
+                                                                  std::optional<wpi::Alliance> alliance,
+                                                                  FieldSymmetry fieldSymmetry) {
+  bool isRed = alliance.has_value() && (alliance.value() == wpi::Alliance::RED);
   if (!isRed) {
     return originalAngle;
   }
@@ -324,35 +323,34 @@ CanonicalAngle ThunderAutoTrajectoryCommand::flipAngleForAlliance(
   }
 }
 
-frc::Pose2d ThunderAutoTrajectoryCommand::flipPoseForAlliance(
-    const frc::Pose2d& originalPose,
-    std::optional<frc::DriverStation::Alliance> alliance,
-    FieldSymmetry fieldSymmetry,
-    FieldDimensions fieldDimensions) {
-  bool isRed = alliance.has_value() && (alliance.value() == frc::DriverStation::Alliance::kRed);
+wpi::math::Pose2d ThunderAutoTrajectoryCommand::flipPoseForAlliance(const wpi::math::Pose2d& originalPose,
+                                                                    std::optional<wpi::Alliance> alliance,
+                                                                    FieldSymmetry fieldSymmetry) {
+  bool isRed = alliance.has_value() && (alliance.value() == wpi::Alliance::RED);
   if (!isRed) {
     return originalPose;
   }
 
-  units::meter_t x = originalPose.X();
-  units::meter_t y = originalPose.Y();
+  wpi::units::meter_t x = originalPose.X();
+  wpi::units::meter_t y = originalPose.Y();
 
+  // The origin is the center of the field, so each axis is flipped by negating it.
   switch (fieldSymmetry) {
     using enum FieldSymmetry;
     case NONE:
       break;
     case ROTATIONAL:
-      x = fieldDimensions.width - x;
-      y = fieldDimensions.length - y;
+      x = -x;
+      y = -y;
       break;
     case REFLECTIONAL:
-      x = fieldDimensions.width - x;
+      x = -x;
       break;
   }
 
-  frc::Rotation2d rotation = flipAngleForAlliance(originalPose.Rotation(), alliance, fieldSymmetry);
+  wpi::math::Rotation2d rotation = flipAngleForAlliance(originalPose.Rotation(), alliance, fieldSymmetry);
 
-  frc::Pose2d pose(x, y, rotation);
+  wpi::math::Pose2d pose(x, y, rotation);
   return pose;
 }
 

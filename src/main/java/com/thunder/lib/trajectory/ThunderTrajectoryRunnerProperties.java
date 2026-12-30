@@ -7,9 +7,8 @@ import java.util.function.Supplier;
 
 import com.thunder.lib.types.CanonicalAngle;
 
-import edu.wpi.first.math.controller.HolonomicDriveController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * A set of callback functions and properties required to run a trajectory.
@@ -17,8 +16,8 @@ import edu.wpi.first.math.kinematics.ChassisSpeeds;
 public class ThunderTrajectoryRunnerProperties {
   private Supplier<Pose2d> m_getPose;
   private Consumer<Pose2d> m_resetPose;
-  private Optional<Consumer<ChassisSpeeds>> m_setSpeeds = Optional.empty();
-  private Optional<BiConsumer<ChassisSpeeds, DriveControllerInputData>> m_setSpeedsWithDiagnostics = Optional.empty();
+  private Optional<Consumer<ChassisVelocities>> m_setSpeeds = Optional.empty();
+  private Optional<BiConsumer<ChassisVelocities, DriveControllerInputData>> m_setSpeedsWithDiagnostics = Optional.empty();
   private Optional<HolonomicDriveController> m_holonomicDriveController = Optional.empty();
 
   private Optional<Consumer<DriveControllerInputData>> m_control = Optional.empty();
@@ -94,7 +93,7 @@ public class ThunderTrajectoryRunnerProperties {
   public ThunderTrajectoryRunnerProperties(
       Supplier<Pose2d> getPose,
       Consumer<Pose2d> resetPose,
-      Consumer<ChassisSpeeds> setSpeeds,
+      Consumer<ChassisVelocities> setSpeeds,
       HolonomicDriveController holonomicDriveController) {
     m_getPose = getPose;
     m_resetPose = resetPose;
@@ -118,7 +117,7 @@ public class ThunderTrajectoryRunnerProperties {
   public ThunderTrajectoryRunnerProperties(
       Supplier<Pose2d> getPose,
       Consumer<Pose2d> resetPose,
-      BiConsumer<ChassisSpeeds, DriveControllerInputData> setSpeedsWithDiagnostics,
+      BiConsumer<ChassisVelocities, DriveControllerInputData> setSpeedsWithDiagnostics,
       HolonomicDriveController holonomicDriveController) {
     m_getPose = getPose;
     m_resetPose = resetPose;
@@ -173,7 +172,7 @@ public class ThunderTrajectoryRunnerProperties {
    * 
    * @return The chassis speeds consumer.
    */
-  public Optional<Consumer<ChassisSpeeds>> getSpeedsConsumer() {
+  public Optional<Consumer<ChassisVelocities>> getSpeedsConsumer() {
     return m_setSpeeds;
   }
 
@@ -182,7 +181,7 @@ public class ThunderTrajectoryRunnerProperties {
    * 
    * @return The chassis speeds consumer with diagnostics.
    */
-  public Optional<BiConsumer<ChassisSpeeds, DriveControllerInputData>> getSpeedsWithDiagnosticsConsumer() {
+  public Optional<BiConsumer<ChassisVelocities, DriveControllerInputData>> getSpeedsWithDiagnosticsConsumer() {
     return m_setSpeedsWithDiagnostics;
   }
 

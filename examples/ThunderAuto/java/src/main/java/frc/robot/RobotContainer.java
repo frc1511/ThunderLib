@@ -12,17 +12,17 @@ import frc.robot.Constants.DriveConstants;
 import frc.robot.commands.ExampleCommand;
 import frc.robot.subsystems.ExampleSubsystem;
 import frc.robot.subsystems.DriveSubsystem;
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.wpilibj.RobotState;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.CommandPS4Controller;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.CommandDualShock4Controller;
 
 public class RobotContainer {
   private final ExampleSubsystem exampleSubsystem = new ExampleSubsystem();
   private final DriveSubsystem driveSubsystem = new DriveSubsystem();
 
-  private final CommandPS4Controller driverController = new CommandPS4Controller(
+  private final CommandDualShock4Controller driverController = new CommandDualShock4Controller(
       OperatorConstants.kDriverControllerPort);
 
   private boolean fieldRelative = true;
@@ -81,7 +81,7 @@ public class RobotContainer {
     thunderAutoProject.registerBooleanCondition("HasGamePiece", () -> true);
 
     /**
-     * Create a sendable chooser at the SmartDashboard location "Auto_Mode".
+     * Create a sendable chooser at the dashboard location "Auto_Mode".
      *
      * This chooser will automatically re-publish when changes are made.
      */

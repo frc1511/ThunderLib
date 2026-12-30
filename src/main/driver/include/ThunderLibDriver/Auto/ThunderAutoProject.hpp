@@ -4,9 +4,9 @@
 #include <ThunderLibDriver/Auto/ThunderAutoMode.hpp>
 #include <ThunderLibCore/Auto/ThunderAutoProject.hpp>
 #include <ThunderLibCore/Auto/ThunderAutoOutputTrajectory.hpp>
-#include <networktables/NetworkTable.h>
-#include <networktables/NetworkTableInstance.h>
-#include <ntcore_c.h>
+#include <wpi/nt/NetworkTable.hpp>
+#include <wpi/nt/NetworkTableInstance.hpp>
+#include <wpi/nt/ntcore_c.h>
 #include <filesystem>
 #include <functional>
 #include <unordered_set>
@@ -27,8 +27,8 @@ enum class FieldSymmetry {
 };
 
 struct FieldDimensions {
-  units::meter_t width;
-  units::meter_t length;
+  wpi::units::meter_t width;
+  wpi::units::meter_t length;
 };
 
 class ThunderAutoProject {
@@ -88,7 +88,7 @@ class ThunderAutoProject {
   bool unregisterRemoteUpdateSubscriber(RemoteUpdateSubscriberID subscriberId) noexcept;
 
  private:
-  void remoteUpdateReceived(const nt::Event& event) noexcept;
+  void remoteUpdateReceived(const wpi::nt::Event& event) noexcept;
 
   void updateTrajectories(const std::unordered_set<std::string>& updatedTrajectoryNames,
                           const std::unordered_set<std::string>& removedTrajectoryNames) noexcept;
@@ -104,11 +104,10 @@ class ThunderAutoProject {
   static std::filesystem::path getDeployDirectoryPath() noexcept;
 
  private:
-  nt::NetworkTableInstance m_networkTableInstance;
-  std::shared_ptr<nt::NetworkTable> m_thunderAutoNetworkTable;
-  std::shared_ptr<nt::NetworkTable> m_thunderAutoTimestampsNetworkTable;
+  wpi::nt::NetworkTableInstance m_networkTableInstance;
+  std::shared_ptr<wpi::nt::NetworkTable> m_thunderAutoNetworkTable;
+  std::shared_ptr<wpi::nt::NetworkTable> m_thunderAutoTimestampsNetworkTable;
   NT_Listener m_ntRemoteUpdateListenerId = 0;
-  std::shared_ptr<nt::NetworkTable> m_fmsInfoNetworkTable;
 
   bool m_remoteUpdatesEnabled = true;
   std::unordered_map<size_t, RemoteUpdateCallbackFunc> m_remoteUpdateSubscribers;

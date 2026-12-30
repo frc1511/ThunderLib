@@ -1,9 +1,9 @@
 #pragma once
 
 #include <ThunderLib/Types/CanonicalAngle.hpp>
-#include <frc/controller/HolonomicDriveController.h>
-#include <frc/geometry/Pose2d.h>
-#include <frc/kinematics/ChassisSpeeds.h>
+#include <ThunderLib/Trajectory/HolonomicDriveController.hpp>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/math/kinematics/ChassisVelocities.hpp>
 #include <functional>
 #include <memory>
 
@@ -14,18 +14,18 @@ namespace thunder {
  */
 struct TrajectoryRunnerProperties {
   struct DriveControllerInputData {
-    frc::Pose2d currentPose;
-    frc::Pose2d targetPose;
+    wpi::math::Pose2d currentPose;
+    wpi::math::Pose2d targetPose;
     CanonicalAngle heading;
-    units::meters_per_second_t linearVelocity;
+    wpi::units::meters_per_second_t linearVelocity;
   };
 
-  using GetPoseFunc = std::function<frc::Pose2d()>;
-  using ResetPoseFunc = std::function<void(const frc::Pose2d&)>;
-  using GetSpeedsFunc = std::function<frc::ChassisSpeeds()>;
-  using SetSpeedsFunc = std::function<void(const frc::ChassisSpeeds&)>;
+  using GetPoseFunc = std::function<wpi::math::Pose2d()>;
+  using ResetPoseFunc = std::function<void(const wpi::math::Pose2d&)>;
+  using GetSpeedsFunc = std::function<wpi::math::ChassisVelocities()>;
+  using SetSpeedsFunc = std::function<void(const wpi::math::ChassisVelocities&)>;
   using SetSpeedsWithDiagnosticsFunc =
-      std::function<void(const frc::ChassisSpeeds&, const DriveControllerInputData&)>;
+      std::function<void(const wpi::math::ChassisVelocities&, const DriveControllerInputData&)>;
   using ControlFunc = std::function<void(const DriveControllerInputData&)>;
   using StopFunc = std::function<void()>;
 
@@ -61,7 +61,7 @@ struct TrajectoryRunnerProperties {
    * @note ThunderLib will NOT reset the controller's x, y, or theta PID controllers; the user should do that
    * in the resetPose function if desired.
    */
-  const std::shared_ptr<frc::HolonomicDriveController> controller = nullptr;
+  const std::shared_ptr<HolonomicDriveController> controller = nullptr;
 
   /**
    * Control the robot.
@@ -86,7 +86,7 @@ struct TrajectoryRunnerProperties {
   TrajectoryRunnerProperties(GetPoseFunc getPoseFunc,
                              ResetPoseFunc resetPoseFunc,
                              SetSpeedsFunc setSpeedsFunc,
-                             std::shared_ptr<frc::HolonomicDriveController> holonomicDriveController)
+                             std::shared_ptr<HolonomicDriveController> holonomicDriveController)
       : getPose(std::move(getPoseFunc)),
         resetPose(std::move(resetPoseFunc)),
         setSpeeds(std::move(setSpeedsFunc)),
@@ -106,7 +106,7 @@ struct TrajectoryRunnerProperties {
   TrajectoryRunnerProperties(GetPoseFunc getPoseFunc,
                              ResetPoseFunc resetPoseFunc,
                              SetSpeedsWithDiagnosticsFunc setSpeedsWithDiagnosticsFunc,
-                             std::shared_ptr<frc::HolonomicDriveController> holonomicDriveController)
+                             std::shared_ptr<HolonomicDriveController> holonomicDriveController)
       : getPose(std::move(getPoseFunc)),
         resetPose(std::move(resetPoseFunc)),
         setSpeedsWithDiagnostics(std::move(setSpeedsWithDiagnosticsFunc)),

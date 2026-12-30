@@ -6,20 +6,20 @@
 #include "SwerveModule.h"
 
 #include <ThunderLib/Trajectory/TrajectoryRunnerProperties.hpp>
-#include <frc2/command/CommandPtr.h>
-#include <frc2/command/SubsystemBase.h>
-#include <frc/AnalogGyro.h>
-#include <frc/simulation/AnalogGyroSim.h>
-#include <frc/geometry/Translation2d.h>
-#include <frc/kinematics/SwerveDriveKinematics.h>
-#include <frc/kinematics/SwerveDriveOdometry.h>
-#include <frc/kinematics/ChassisSpeeds.h>
-#include <frc/smartdashboard/Field2d.h>
-#include <frc/controller/PIDController.h>
-#include <frc/controller/ProfiledPIDController.h>
-#include <frc/controller/HolonomicDriveController.h>
+#include <wpi/commands2/CommandPtr.hpp>
+#include <wpi/commands2/SubsystemBase.hpp>
+#include <wpi/hardware/imu/OnboardIMU.hpp>
+#include <wpi/simulation/OnboardIMUSim.hpp>
+#include <wpi/math/geometry/Translation2d.hpp>
+#include <wpi/math/kinematics/SwerveDriveKinematics.hpp>
+#include <wpi/math/kinematics/SwerveDriveOdometry.hpp>
+#include <wpi/math/kinematics/ChassisVelocities.hpp>
+#include <wpi/smartdashboard/Field2d.hpp>
+#include <wpi/math/controller/PIDController.hpp>
+#include <wpi/math/controller/ProfiledPIDController.hpp>
+#include <ThunderLib/Trajectory/HolonomicDriveController.hpp>
 
-class DriveSubsystem : public frc2::SubsystemBase {
+class DriveSubsystem : public wpi::cmd::SubsystemBase {
  public:
   DriveSubsystem();
 
@@ -53,31 +53,31 @@ class DriveSubsystem : public frc2::SubsystemBase {
    * @param rot           Angular velocity of the robot frame. (CCW is +)
    * @param fieldRelative Whether the provided x and y speeds are relative to the field.
    */
-  void Drive(units::meters_per_second_t xSpeed,
-             units::meters_per_second_t ySpeed,
-             units::radians_per_second_t rot,
+  void Drive(wpi::units::meters_per_second_t xSpeed,
+             wpi::units::meters_per_second_t ySpeed,
+             wpi::units::radians_per_second_t rot,
              bool fieldRelative);
 
-  frc::Pose2d GetCurrentPose() const;
+  wpi::math::Pose2d GetCurrentPose() const;
 
-  void SetCurrentPose(const frc::Pose2d& pose);
+  void SetCurrentPose(const wpi::math::Pose2d& pose);
 
  private:
-  void SetChassisSpeeds(const frc::ChassisSpeeds& speeds);
-  wpi::array<frc::SwerveModulePosition, 4> GetModulePositions() const;
+  void SetChassisVelocities(const wpi::math::ChassisVelocities& velocities);
+  wpi::util::array<wpi::math::SwerveModulePosition, 4> GetModulePositions() const;
 
   void UpdateOdometry();
   void SendFeedback();
 
  private:
-  frc::Translation2d frontLeftLocation{+DriveConstants::kModuleSpacingX / 2.0,
-                                       +DriveConstants::kModuleSpacingY / 2.0};
-  frc::Translation2d frontRightLocation{+DriveConstants::kModuleSpacingX / 2.0,
-                                        -DriveConstants::kModuleSpacingY / 2.0};
-  frc::Translation2d backLeftLocation{-DriveConstants::kModuleSpacingX / 2.0,
-                                      +DriveConstants::kModuleSpacingY / 2.0};
-  frc::Translation2d backRightLocation{-DriveConstants::kModuleSpacingX / 2.0,
-                                       -DriveConstants::kModuleSpacingY / 2.0};
+  wpi::math::Translation2d frontLeftLocation{+DriveConstants::kModuleSpacingX / 2.0,
+                                             +DriveConstants::kModuleSpacingY / 2.0};
+  wpi::math::Translation2d frontRightLocation{+DriveConstants::kModuleSpacingX / 2.0,
+                                              -DriveConstants::kModuleSpacingY / 2.0};
+  wpi::math::Translation2d backLeftLocation{-DriveConstants::kModuleSpacingX / 2.0,
+                                            +DriveConstants::kModuleSpacingY / 2.0};
+  wpi::math::Translation2d backRightLocation{-DriveConstants::kModuleSpacingX / 2.0,
+                                             -DriveConstants::kModuleSpacingY / 2.0};
 
   SwerveModule frontLeft{
       DriveConstants::kFLDriveMotorChannel,      DriveConstants::kFLTurningMotorChannel,
@@ -98,26 +98,27 @@ class DriveSubsystem : public frc2::SubsystemBase {
       DriveConstants::kBRDriveEncoderChannelA,   DriveConstants::kBRDriveEncoderChannelB,
       DriveConstants::kBRTurningEncoderChannelA, DriveConstants::kBRTurningEncoderChannelB};
 
-  frc::AnalogGyro gyro{DriveConstants::kGyroChannel};
-  frc::sim::AnalogGyroSim gyroSim{gyro};
+  wpi::OnboardIMU gyro{wpi::OnboardIMU::FLAT};
+  wpi::sim::OnboardIMUSim gyroSim;
+  wpi::units::radian_t simulatedYaw = 0_rad;
 
-  frc::SwerveDriveKinematics<4> kinematics{frontLeftLocation, frontRightLocation, backLeftLocation,
-                                           backRightLocation};
+  wpi::math::SwerveDriveKinematics<4> kinematics{frontLeftLocation, frontRightLocation, backLeftLocation,
+                                                 backRightLocation};
 
-  frc::SwerveDriveOdometry<4> odometry{kinematics, gyro.GetRotation2d(), GetModulePositions()};
+  wpi::math::SwerveDriveOdometry<4> odometry{kinematics, gyro.GetRotation2d(), GetModulePositions()};
 
   bool wasPoseSet = false;
 
-  frc::Field2d field;
+  wpi::Field2d field;
 
-  std::shared_ptr<frc::HolonomicDriveController> holonomicDriveController =
-      std::make_shared<frc::HolonomicDriveController>(
+  std::shared_ptr<thunder::HolonomicDriveController> holonomicDriveController =
+      std::make_shared<thunder::HolonomicDriveController>(
           // X controller
-          frc::PIDController{3.25, 0.0, 0.0},
+          wpi::math::PIDController{3.25, 0.0, 0.0},
           // Y controller
-          frc::PIDController{3.25, 0.0, 0.0},
+          wpi::math::PIDController{3.25, 0.0, 0.0},
           // Theta controller
-          frc::ProfiledPIDController<units::radians>{
+          wpi::math::ProfiledPIDController<wpi::units::radians>{
               8.0,
               0.0,
               0.0,
@@ -128,7 +129,7 @@ class DriveSubsystem : public frc2::SubsystemBase {
   const thunder::TrajectoryRunnerProperties trajectoryRunnerProperties{
       std::bind(&DriveSubsystem::GetCurrentPose, this),
       std::bind(&DriveSubsystem::SetCurrentPose, this, std::placeholders::_1),
-      (thunder::TrajectoryRunnerProperties::SetSpeedsFunc)std::bind(&DriveSubsystem::SetChassisSpeeds,
+      (thunder::TrajectoryRunnerProperties::SetSpeedsFunc)std::bind(&DriveSubsystem::SetChassisVelocities,
                                                                     this,
                                                                     std::placeholders::_1),
       holonomicDriveController};

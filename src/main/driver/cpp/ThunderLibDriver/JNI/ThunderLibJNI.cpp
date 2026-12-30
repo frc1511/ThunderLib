@@ -57,7 +57,7 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved) {
       ThunderLibLogger::Error("[JNI_OnLoad] Failed to load Pose2d class");
       break;
     }
-    if (!LoadChassisSpeedsClass(env)) {
+    if (!LoadChassisVelocitiesClass(env)) {
       ThunderLibLogger::Error("[JNI_OnLoad] Failed to load ChassisSpeeds class");
       break;
     }
@@ -114,7 +114,7 @@ void JNI_OnUnload(JavaVM* vm, void* reserved) {
 
   UnloadRotation2dClass(env);
   UnloadPose2dClass(env);
-  UnloadChassisSpeedsClass(env);
+  UnloadChassisVelocitiesClass(env);
   UnloadPairClass(env);
 
   UnloadThunderTrajectoryStateClass(env);

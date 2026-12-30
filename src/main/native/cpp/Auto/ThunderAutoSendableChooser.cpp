@@ -2,8 +2,8 @@
 #include <ThunderLibDriver/Auto/ThunderAutoSendableChooser.hpp>
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
 #include <ThunderLib/Commands/ThunderAutoModeCommand.hpp>
-#include <frc2/command/Commands.h>
-#include <frc/smartdashboard/SmartDashboard.h>
+#include <wpi/commands2/Commands.hpp>
+#include <wpi/tunables/Tunables.hpp>
 #include <functional>
 
 namespace thunder {
@@ -12,14 +12,14 @@ ThunderAutoSendableChooser::ThunderAutoSendableChooser() noexcept {
   m_handle = new driver::ThunderAutoSendableChooser(
       std::bind(&ThunderAutoSendableChooser::addChooserSelection, this, std::placeholders::_1),
       std::bind(&ThunderAutoSendableChooser::publishChooser, this, std::placeholders::_1));
-  m_chooser.SetDefaultOption("Do Nothing", ThunderAutoSendableChooserSelection{});
+  m_chooser.AddDefault("Do Nothing", ThunderAutoSendableChooserSelection{});
 }
 
 ThunderAutoSendableChooser::ThunderAutoSendableChooser(std::string_view smartDashboardKey) noexcept {
   m_handle = new driver::ThunderAutoSendableChooser(
       std::bind(&ThunderAutoSendableChooser::addChooserSelection, this, std::placeholders::_1),
       std::bind(&ThunderAutoSendableChooser::publishChooser, this, std::placeholders::_1), smartDashboardKey);
-  m_chooser.SetDefaultOption("Do Nothing", ThunderAutoSendableChooserSelection{});
+  m_chooser.AddDefault("Do Nothing", ThunderAutoSendableChooserSelection{});
 }
 
 ThunderAutoSendableChooser::ThunderAutoSendableChooser(const TrajectoryRunnerProperties& runnerProps) noexcept
@@ -67,12 +67,12 @@ bool ThunderAutoSendableChooser::addTrajectoryFromProject(const std::string& pro
 }
 
 bool ThunderAutoSendableChooser::addCustomCommand(const std::string& name,
-                                                  frc2::CommandPtr command) noexcept {
-  return addCustomCommand(name, std::shared_ptr<frc2::Command>(std::move(command).Unwrap()));
+                                                  wpi::cmd::CommandPtr command) noexcept {
+  return addCustomCommand(name, std::shared_ptr<wpi::cmd::Command>(std::move(command).Unwrap()));
 }
 
 bool ThunderAutoSendableChooser::addCustomCommand(const std::string& name,
-                                                  std::shared_ptr<frc2::Command> command) noexcept {
+                                                  std::shared_ptr<wpi::cmd::Command> command) noexcept {
   bool result = m_handle->addCustomCommand(name);
   if (result) {
     m_customCommands[name] = std::move(command);
@@ -85,16 +85,16 @@ bool ThunderAutoSendableChooser::addAutoModeFromProject(const std::string& proje
   return m_handle->addAutoModeFromProject(projectName, autoModeName);
 }
 
-frc2::CommandPtr ThunderAutoSendableChooser::getSelectedCommand() const noexcept {
+wpi::cmd::CommandPtr ThunderAutoSendableChooser::getSelectedCommand() const noexcept {
   const ThunderAutoSendableChooserSelection selection = getSelected();
 
   using enum ThunderAutoSendableChooserSelectionType;
   if (selection.type == CUSTOM_COMMAND) {
     auto it = m_customCommands.find(selection.itemName);
     if (it != m_customCommands.end()) {
-      std::shared_ptr<frc2::Command> sharedCommand = it->second;
+      std::shared_ptr<wpi::cmd::Command> sharedCommand = it->second;
 
-      frc2::FunctionalCommand functionalCommand(
+      wpi::cmd::FunctionalCommand functionalCommand(
           [sharedCommand]() { sharedCommand->Initialize(); }, [sharedCommand]() { sharedCommand->Execute(); },
           [sharedCommand](bool interrupted) { sharedCommand->End(interrupted); },
           [sharedCommand]() { return sharedCommand->IsFinished(); });
@@ -118,7 +118,7 @@ frc2::CommandPtr ThunderAutoSendableChooser::getSelectedCommand() const noexcept
     }
   }
 
-  return frc2::cmd::None();
+  return wpi::cmd::None();
 }
 
 ThunderAutoSendableChooserSelection ThunderAutoSendableChooser::getSelected() const noexcept {
@@ -135,12 +135,17 @@ const driver::ThunderAutoSendableChooser* ThunderAutoSendableChooser::getHandle(
 
 void ThunderAutoSendableChooser::addChooserSelection(
     const driver::ThunderAutoSendableChooserSelection& selection) noexcept {
-  m_chooser.AddOption(selection.itemName, convertChooserSelection(selection));
+  m_chooser.Add(selection.itemName, convertChooserSelection(selection));
 }
 
 void ThunderAutoSendableChooser::publishChooser(const std::string& key) noexcept {
-  frc::SmartDashboard::PutData(key, &m_chooser);
-  frc::SmartDashboard::UpdateValues();
+  // Options that are added after publishing are updated automatically, so only publish once for each key.
+  if (key == m_publishedKey)
+    return;
+
+  if (wpi::tunables::Publish(key, m_chooser)) {
+    m_publishedKey = key;
+  }
 }
 
 ThunderAutoSendableChooserSelection ThunderAutoSendableChooser::convertChooserSelection(

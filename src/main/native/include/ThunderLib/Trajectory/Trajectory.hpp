@@ -1,11 +1,11 @@
 #pragma once
 
-#include <frc/kinematics/ChassisSpeeds.h>
-#include <frc/geometry/Pose2d.h>
-#include <frc/geometry/Rotation2d.h>
-#include <units/time.h>
-#include <units/velocity.h>
-#include <units/length.h>
+#include <wpi/math/kinematics/ChassisVelocities.hpp>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/math/geometry/Rotation2d.hpp>
+#include <wpi/units/time.hpp>
+#include <wpi/units/velocity.hpp>
+#include <wpi/units/length.hpp>
 
 namespace thunder {
 
@@ -23,16 +23,23 @@ enum FieldSymmetry {
 };
 
 struct FieldDimensions {
-  units::meter_t width = 0_m;   // X
-  units::meter_t length = 0_m;  // Y
+  wpi::units::meter_t width = 0_m;   // X
+  wpi::units::meter_t length = 0_m;  // Y
 };
 
+/**
+ * The state of the robot at a point in a trajectory.
+ *
+ * Positions and rotations use WPILib's field coordinate system: the origin is the center of the field, and +X
+ * points toward the blue alliance wall. This is different from ThunderAuto, which shows positions measured
+ * from the corner of the field.
+ */
 struct TrajectoryState {
-  units::second_t time = 0_s;
-  frc::Pose2d pose;
-  frc::ChassisSpeeds chassisSpeeds; // Field-centric
-  units::meters_per_second_t linearVelocity = 0.0_mps;
-  frc::Rotation2d heading;
+  wpi::units::second_t time = 0_s;
+  wpi::math::Pose2d pose;
+  wpi::math::ChassisVelocities chassisSpeeds;  // Field-centric
+  wpi::units::meters_per_second_t linearVelocity = 0.0_mps;
+  wpi::math::Rotation2d heading;
 };
 
 class Trajectory {
@@ -49,14 +56,14 @@ class Trajectory {
    * @param time The time at which to sample the trajectory.
    * @return The state of the robot at the specified time.
    */
-  virtual TrajectoryState sample(units::second_t time) const noexcept = 0;
+  virtual TrajectoryState sample(wpi::units::second_t time) const noexcept = 0;
 
   /**
    * Returns the duration of the trajectory.
    *
    * @return The duration.
    */
-  virtual units::second_t getDuration() const noexcept = 0;
+  virtual wpi::units::second_t getDuration() const noexcept = 0;
 
   /**
    * Returns the initial state of the robot.

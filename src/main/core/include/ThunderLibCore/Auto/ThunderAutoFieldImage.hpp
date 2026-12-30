@@ -1,8 +1,8 @@
 #pragma once
 
 #include <ThunderLibCore/Types.hpp>
-#include <units/length.h>
-#include <wpi/json.h>
+#include <wpi/units/length.hpp>
+#include <nlohmann/json.hpp>
 #include <filesystem>
 #include <variant>
 #include <string_view>
@@ -56,10 +56,10 @@ class ThunderAutoFieldImage {
 
   ThunderAutoFieldImage(const std::filesystem::path& imagePath, Vec2 min, Vec2 max, Measurement2d size);
 
-  ThunderAutoFieldImage(const wpi::json& json, const std::filesystem::path& projectDirectory);
+  ThunderAutoFieldImage(const nlohmann::json& json, const std::filesystem::path& projectDirectory);
 
-  void fromJson(const wpi::json& json, const std::filesystem::path& projectDirectory);
-  void toJson(const std::filesystem::path& projectDirectory, wpi::json& json) const;
+  void fromJson(const nlohmann::json& json, const std::filesystem::path& projectDirectory);
+  void toJson(const std::filesystem::path& projectDirectory, nlohmann::json& json) const;
 
   ThunderAutoFieldImageType type() const;
 

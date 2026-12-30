@@ -1,12 +1,12 @@
 #pragma once
 
-#include <units/length.h>
-#include <units/velocity.h>
-#include <units/acceleration.h>
-#include <units/angle.h>
-#include <units/angular_velocity.h>
-#include <units/angular_acceleration.h>
-#include <units/time.h>
+#include <wpi/units/length.hpp>
+#include <wpi/units/velocity.hpp>
+#include <wpi/units/acceleration.hpp>
+#include <wpi/units/angle.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/angular_acceleration.hpp>
+#include <wpi/units/time.hpp>
 #include <numbers>
 
 /**
@@ -29,17 +29,19 @@ inline constexpr double kDeadband = 0.05;
 
 namespace DriveConstants {
 
-inline constexpr units::meters_per_second_t kMaxVelocity = 3.0_mps;
-inline constexpr units::radians_per_second_t kMaxAngularVelocity = 2 * std::numbers::pi * 1_rad_per_s;
-inline constexpr units::radians_per_second_squared_t kMaxAngularAcceleration = 2 * std::numbers::pi * 1_rad_per_s_sq;
+inline constexpr wpi::units::meters_per_second_t kMaxVelocity = 3.0_mps;
+inline constexpr wpi::units::radians_per_second_t kMaxAngularVelocity = 2 * std::numbers::pi * 1_rad_per_s;
+inline constexpr wpi::units::radians_per_second_squared_t kMaxAngularAcceleration =
+    2 * std::numbers::pi * 1_rad_per_s_sq;
 
-inline constexpr units::meter_t kWheelRadius = 0.0508_m;
+inline constexpr wpi::units::meter_t kWheelRadius = 0.0508_m;
 inline constexpr int kEncoderResolution = 4096;
 
-inline constexpr units::radians_per_second_t kModuleMaxTurningVelocity = std::numbers::pi * 1_rad_per_s;
-inline constexpr units::radians_per_second_squared_t kModuleMaxTurningAcceleration = 2 * std::numbers::pi * 1_rad_per_s_sq;
-inline constexpr units::meter_t kModuleSpacingX = 0.762_m;
-inline constexpr units::meter_t kModuleSpacingY = 0.762_m;
+inline constexpr wpi::units::radians_per_second_t kModuleMaxTurningVelocity = std::numbers::pi * 1_rad_per_s;
+inline constexpr wpi::units::radians_per_second_squared_t kModuleMaxTurningAcceleration =
+    2 * std::numbers::pi * 1_rad_per_s_sq;
+inline constexpr wpi::units::meter_t kModuleSpacingX = 0.762_m;
+inline constexpr wpi::units::meter_t kModuleSpacingY = 0.762_m;
 
 inline constexpr int kFLDriveMotorChannel = 1;
 inline constexpr int kFLTurningMotorChannel = 2;
@@ -70,8 +72,6 @@ inline constexpr int kBRDriveEncoderChannelB = 14;
 inline constexpr int kBRTurningEncoderChannelA = 15;
 inline constexpr int kBRTurningEncoderChannelB = 16;
 
-inline constexpr int kGyroChannel = 0;
-
 }  // namespace DriveConstants
 
-inline constexpr units::second_t kPeriodicUpdateTime = 0.02_s;
+inline constexpr wpi::units::second_t kPeriodicUpdateTime = 0.02_s;

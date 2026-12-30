@@ -5,9 +5,7 @@
 
 using namespace thunder::core;
 
-using ::testing::Contains;
-
-TEST(ThunderAutoModeTests, VerifyContinuityGoodAutoMode) {
+TEST_CASE("ThunderAutoModeTests.VerifyContinuityGoodAutoMode", "[ThunderAutoModeTests]") {
   /*
 
   |- Action
@@ -164,16 +162,16 @@ TEST(ThunderAutoModeTests, VerifyContinuityGoodAutoMode) {
   }
 
   ThunderAutoModeStepTrajectoryBehavior behavior = autoMode.getTrajectoryBehavior(trajectories);
-  ASSERT_TRUE(behavior.runsTrajectory);
-  ASSERT_FALSE(behavior.errorInfo);
-  EXPECT_EQ(behavior.startPose, std::nullopt);
-  EXPECT_EQ(behavior.endPose, frc::Pose2d(9_m, 10_m, 180_deg));
-  ASSERT_TRUE(behavior.trajectoryStepRange.has_value());
-  EXPECT_EQ(behavior.trajectoryStepRange->first, 1UL);
-  EXPECT_EQ(behavior.trajectoryStepRange->second, 4UL);
+  REQUIRE(behavior.runsTrajectory);
+  REQUIRE_FALSE(behavior.errorInfo);
+  CHECK(behavior.startPose == std::nullopt);
+  CHECK(behavior.endPose == wpi::math::Pose2d(9_m, 10_m, 180_deg));
+  REQUIRE(behavior.trajectoryStepRange.has_value());
+  CHECK(behavior.trajectoryStepRange->first == 1UL);
+  CHECK(behavior.trajectoryStepRange->second == 4UL);
 }
 
-TEST(ThunderAutoModeTests, VerifyContinuityBadAutoMode) {
+TEST_CASE("ThunderAutoModeTests.VerifyContinuityBadAutoMode", "[ThunderAutoModeTests]") {
   /*
 
   |- Switch Branch
@@ -239,14 +237,14 @@ TEST(ThunderAutoModeTests, VerifyContinuityBadAutoMode) {
   }
 
   ThunderAutoModeStepTrajectoryBehavior behavior = autoMode.getTrajectoryBehavior(trajectories);
-  ASSERT_TRUE(behavior.runsTrajectory);
-  ASSERT_FALSE(behavior.errorInfo.isTrajectoryMissing);
-  ASSERT_TRUE(behavior.errorInfo.containsNonContinuousSequence);
-  EXPECT_EQ(behavior.startPose, std::nullopt);
-  EXPECT_EQ(behavior.endPose, std::nullopt);
-  ASSERT_TRUE(behavior.trajectoryStepRange.has_value());
-  EXPECT_EQ(behavior.trajectoryStepRange->first, 0UL);
-  EXPECT_EQ(behavior.trajectoryStepRange->second, 0UL);
+  REQUIRE(behavior.runsTrajectory);
+  REQUIRE_FALSE(behavior.errorInfo.isTrajectoryMissing);
+  REQUIRE(behavior.errorInfo.containsNonContinuousSequence);
+  CHECK(behavior.startPose == std::nullopt);
+  CHECK(behavior.endPose == std::nullopt);
+  REQUIRE(behavior.trajectoryStepRange.has_value());
+  CHECK(behavior.trajectoryStepRange->first == 0UL);
+  CHECK(behavior.trajectoryStepRange->second == 0UL);
 }
 
 static void VerifyThunderAutoModeStepPath(const ThunderAutoModeStepPath& actual,
@@ -255,50 +253,50 @@ static void VerifyThunderAutoModeStepPath(const ThunderAutoModeStepPath& actual,
   std::span<const ThunderAutoModeStepDirectoryPath::Node> expectedDirectoryPath =
       expected.directoryPath().path();
 
-  ASSERT_EQ(actualDirectoryPath.size(), expectedDirectoryPath.size());
+  REQUIRE(actualDirectoryPath.size() == expectedDirectoryPath.size());
 
   for (size_t i = 0; i < actualDirectoryPath.size(); i++) {
-    EXPECT_EQ(actualDirectoryPath[i], expectedDirectoryPath[i]);
+    CHECK(actualDirectoryPath[i] == expectedDirectoryPath[i]);
   }
 
-  EXPECT_EQ(actual.stepIndex(), expected.stepIndex());
+  CHECK(actual.stepIndex() == expected.stepIndex());
 }
 
-TEST(ThunderAutoModeTests, CommonPathDepth) {
+TEST_CASE("ThunderAutoModeTests.CommonPathDepth", "[ThunderAutoModeTests]") {
   {
     const ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)), 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)) == 1UL);
   }
 
   {
     const ThunderAutoModeStepDirectoryPath path = ThunderAutoModeStepPath(2).boolBranch(true);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3)), 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3)) == 1UL);
   }
 
   {
     const ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2).boolBranch(true).step(3);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true)), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3)), 2UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3).boolBranch(false)),
-              2UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath()) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1)) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true)) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3)) == 2UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3).boolBranch(false)) ==
+          2UL);
   }
 
   // matchEndStepsWithDirNodes = false
@@ -306,94 +304,92 @@ TEST(ThunderAutoModeTests, CommonPathDepth) {
   {
     const ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath(), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false), 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath(), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false) == 0UL);
   }
 
   {
     const ThunderAutoModeStepDirectoryPath path = ThunderAutoModeStepPath(2).boolBranch(true);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3), false), 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3), false) == 1UL);
   }
 
   {
     const ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2).boolBranch(true).step(3);
 
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath(), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false), 0UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true), false), 1UL);
-    EXPECT_EQ(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3), false), 2UL);
-    EXPECT_EQ(
-        path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3).boolBranch(false), false),
-        1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepDirectoryPath(), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(1), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(3), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).switchBranchCase(2).step(1), false) == 0UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true), false) == 1UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3), false) == 2UL);
+    CHECK(path.getCommonPathDepth(ThunderAutoModeStepPath(2).boolBranch(true).step(3).boolBranch(false),
+                                  false) == 1UL);
   }
 }
 
-TEST(ThunderAutoModeTests, PathHasParentPath) {
+TEST_CASE("ThunderAutoModeTests.PathHasParentPath", "[ThunderAutoModeTests]") {
   {
     ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2).switchBranchCase(3).step(1);
 
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepPath(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(true)));
+    CHECK(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
+    CHECK(path.hasParentPath(ThunderAutoModeStepPath(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
+    CHECK(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(true)));
   }
 
   {
     ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2);
 
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(true)));
+    CHECK(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(true)));
   }
 }
 
-TEST(ThunderAutoModeTests, DirectoryPathHasParentPath) {
+TEST_CASE("ThunderAutoModeTests.DirectoryPathHasParentPath", "[ThunderAutoModeTests]") {
   {
     ThunderAutoModeStepDirectoryPath path =
         ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(false);
 
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepPath(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
-    EXPECT_TRUE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
-    EXPECT_FALSE(
-        path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(false)));
-    EXPECT_FALSE(
+    CHECK(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
+    CHECK(path.hasParentPath(ThunderAutoModeStepPath(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
+    CHECK(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
+    CHECK(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(false)));
+    CHECK_FALSE(
         path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1).boolBranch(false).step(2)));
   }
 
   {
     ThunderAutoModeStepDirectoryPath path = ThunderAutoModeStepDirectoryPath();
 
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
-    EXPECT_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepDirectoryPath()));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(1)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(2)));
+    CHECK_FALSE(path.hasParentPath(ThunderAutoModeStepPath(2).switchBranchCase(3).step(1)));
   }
 }
 
-TEST(ThunderAutoModeTests, UpdateStepPathWithRemovalOfStep) {
+TEST_CASE("ThunderAutoModeTests.UpdateStepPathWithRemovalOfStep", "[ThunderAutoModeTests]") {
   const ThunderAutoModeStepPath kStartPath = ThunderAutoModeStepPath(2).switchBranchCase(3).step(1);
 
   {
@@ -496,7 +492,7 @@ static ThunderAutoMode CreateSimpleAutoMode() {
   return autoMode;
 }
 
-TEST(ThunderAutoModeTests, MoveSteps) {
+TEST_CASE("ThunderAutoModeTests.MoveSteps", "[ThunderAutoModeTests]") {
   const ThunderAutoMode kStartAutoMode = CreateSimpleAutoMode();
   const std::string kAutoModeName = "AutoMode";
 
@@ -515,135 +511,135 @@ TEST(ThunderAutoModeTests, MoveSteps) {
 
   {
     // Move to same position (does nothing)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(1),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(1),
                                                                   ThunderAutoModeStepPath(1)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move to same position (does nothing)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(1),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(1),
                                                                   ThunderAutoModeStepPath(0)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move step under itself (not allowed)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepAfterOther(
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepAfterOther(
                         ThunderAutoModeStepPath(3), ThunderAutoModeStepPath(3).boolBranch(true).step(0)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move to same position (does nothing)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(0),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(0),
                                                                    ThunderAutoModeStepPath(0)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move to same position (does nothing)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(0),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(0),
                                                                    ThunderAutoModeStepPath(1)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move step under itself (not allowed)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepBeforeOther(
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepBeforeOther(
                         ThunderAutoModeStepPath(3), ThunderAutoModeStepPath(3).boolBranch(true).step(0)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move step into current directory (does nothing)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepIntoDirectory(ThunderAutoModeStepPath(0),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepIntoDirectory(ThunderAutoModeStepPath(0),
                                                                      ThunderAutoModeStepDirectoryPath()));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move step into current directory (does nothing)
-    ASSERT_NO_THROW(
+    REQUIRE_NOTHROW(
         res = state.currentAutoModeMoveStepIntoDirectory(ThunderAutoModeStepPath(3).boolBranch(true).step(0),
                                                          ThunderAutoModeStepPath(3).boolBranch(true)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   {
     // Move step under itself (not allowed)
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepIntoDirectory(
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepIntoDirectory(
                         ThunderAutoModeStepPath(3), ThunderAutoModeStepPath(3).boolBranch(true)));
-    EXPECT_FALSE(res);
-    ASSERT_EQ(state.autoModes[kAutoModeName], kStartAutoMode);
+    CHECK_FALSE(res);
+    REQUIRE(state.autoModes[kAutoModeName] == kStartAutoMode);
   }
 
   // Test simple move operations
 
   {
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(0),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepAfterOther(ThunderAutoModeStepPath(0),
                                                                   ThunderAutoModeStepPath(1)));
-    ASSERT_TRUE(res);
+    REQUIRE(res);
 
     // The moved step gets selected.
-    EXPECT_EQ(editorState.selectedStepPath, ThunderAutoModeStepPath(1));
+    CHECK(editorState.selectedStepPath == ThunderAutoModeStepPath(1));
 
     // Verify the auto mode.
     auto step0It = expectedAutoMode.steps.begin();
     auto step1It = std::next(step0It);
     std::swap(*step0It, *step1It);
 
-    ASSERT_EQ(state.autoModes[kAutoModeName], expectedAutoMode);
+    REQUIRE(state.autoModes[kAutoModeName] == expectedAutoMode);
   }
 
   {
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(2),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(2),
                                                                    ThunderAutoModeStepPath(1)));
-    ASSERT_TRUE(res);
+    REQUIRE(res);
 
     // The moved step gets selected.
-    EXPECT_EQ(editorState.selectedStepPath, ThunderAutoModeStepPath(1));
+    CHECK(editorState.selectedStepPath == ThunderAutoModeStepPath(1));
 
     // Verify the auto mode.
     auto step1It = std::next(expectedAutoMode.steps.begin());
     auto step2It = std::next(step1It);
     std::swap(*step1It, *step2It);
 
-    ASSERT_EQ(state.autoModes[kAutoModeName], expectedAutoMode);
+    REQUIRE(state.autoModes[kAutoModeName] == expectedAutoMode);
   }
 
   {
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(2),
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepBeforeOther(ThunderAutoModeStepPath(2),
                                                                    ThunderAutoModeStepPath(4)));
-    ASSERT_TRUE(res);
+    REQUIRE(res);
 
     // The moved step gets selected.
-    EXPECT_EQ(editorState.selectedStepPath, ThunderAutoModeStepPath(3));
+    CHECK(editorState.selectedStepPath == ThunderAutoModeStepPath(3));
 
     // Verify the auto mode.
     auto step2It = std::next(expectedAutoMode.steps.begin(), 2);
     auto step3It = std::next(step2It);
     std::swap(*step2It, *step3It);
 
-    ASSERT_EQ(state.autoModes[kAutoModeName], expectedAutoMode);
+    REQUIRE(state.autoModes[kAutoModeName] == expectedAutoMode);
   }
 
   {
-    ASSERT_NO_THROW(
+    REQUIRE_NOTHROW(
         res = state.currentAutoModeMoveStepIntoDirectory(ThunderAutoModeStepPath(2).boolBranch(true).step(0),
                                                          ThunderAutoModeStepPath(2).boolBranch(false)));
-    ASSERT_TRUE(res);
+    REQUIRE(res);
 
     // The moved step gets selected.
-    EXPECT_EQ(editorState.selectedStepPath, ThunderAutoModeStepPath(2).boolBranch(false).step(1));
+    CHECK(editorState.selectedStepPath == ThunderAutoModeStepPath(2).boolBranch(false).step(1));
 
     // Verify the auto mode.
     auto step2It = std::next(expectedAutoMode.steps.begin(), 2);
@@ -651,17 +647,17 @@ TEST(ThunderAutoModeTests, MoveSteps) {
     step2->elseBranch.push_back(std::move(step2->trueBranch.back()));
     step2->trueBranch.pop_back();
 
-    ASSERT_EQ(state.autoModes[kAutoModeName], expectedAutoMode);
+    REQUIRE(state.autoModes[kAutoModeName] == expectedAutoMode);
   }
 
   {
     // Move into empty directory
-    ASSERT_NO_THROW(res = state.currentAutoModeMoveStepIntoDirectory(
+    REQUIRE_NOTHROW(res = state.currentAutoModeMoveStepIntoDirectory(
                         ThunderAutoModeStepPath(0), ThunderAutoModeStepPath(2).boolBranch(true)));
-    ASSERT_TRUE(res);
+    REQUIRE(res);
 
     // The moved step gets selected.
-    EXPECT_EQ(editorState.selectedStepPath, ThunderAutoModeStepPath(1).boolBranch(true).step(0));
+    CHECK(editorState.selectedStepPath == ThunderAutoModeStepPath(1).boolBranch(true).step(0));
 
     // Verify the auto mode.
     auto step0It = expectedAutoMode.steps.begin();
@@ -670,6 +666,6 @@ TEST(ThunderAutoModeTests, MoveSteps) {
     step2->trueBranch.push_back(std::move(*step0It));
     expectedAutoMode.steps.erase(step0It);
 
-    ASSERT_EQ(state.autoModes[kAutoModeName], expectedAutoMode);
+    REQUIRE(state.autoModes[kAutoModeName] == expectedAutoMode);
   }
 }

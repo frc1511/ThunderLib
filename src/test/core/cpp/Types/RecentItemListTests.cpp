@@ -3,16 +3,15 @@
 #include <ThunderLibCore/RecentItemList.hpp>
 
 using namespace thunder::core;
+using Catch::Matchers::RangeEquals;
 
-using ::testing::ElementsAre;
-
-TEST(RecentItemListTests, DefaultConstructor) {
+TEST_CASE("RecentItemListTests.DefaultConstructor", "[RecentItemListTests]") {
   RecentItemList<std::string, 5> recentItems;
-  EXPECT_EQ(recentItems.size(), 0UL);
-  EXPECT_TRUE(recentItems.empty());
+  CHECK(recentItems.size() == 0UL);
+  CHECK(recentItems.empty());
 }
 
-TEST(RecentItemListTests, AddUniqueItems) {
+TEST_CASE("RecentItemListTests.AddUniqueItems", "[RecentItemListTests]") {
   RecentItemList<std::string, 5> recentItems;
   recentItems.add("1");
   recentItems.add("2");
@@ -21,10 +20,10 @@ TEST(RecentItemListTests, AddUniqueItems) {
   recentItems.add("5");
   recentItems.add("6");
 
-  EXPECT_THAT(recentItems, ElementsAre("6", "5", "4", "3", "2"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"6", "5", "4", "3", "2"}));
 }
 
-TEST(RecentItemListTests, UpdateExistingItems) {
+TEST_CASE("RecentItemListTests.UpdateExistingItems", "[RecentItemListTests]") {
   RecentItemList<std::string, 5> recentItems;
   recentItems.add("1");
   recentItems.add("2");
@@ -34,14 +33,14 @@ TEST(RecentItemListTests, UpdateExistingItems) {
   recentItems.add("3");  // Duplicate
   recentItems.add("6");
 
-  EXPECT_THAT(recentItems, ElementsAre("6", "3", "5", "4", "2"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"6", "3", "5", "4", "2"}));
 
   recentItems.add("2");  // Duplicate
 
-  EXPECT_THAT(recentItems, ElementsAre("2", "6", "3", "5", "4"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"2", "6", "3", "5", "4"}));
 }
 
-TEST(RecentItemListTests, RemoveItems) {
+TEST_CASE("RecentItemListTests.RemoveItems", "[RecentItemListTests]") {
   RecentItemList<std::string, 5> recentItems;
   recentItems.add("1");
   recentItems.add("2");
@@ -49,16 +48,15 @@ TEST(RecentItemListTests, RemoveItems) {
   recentItems.add("4");
   recentItems.add("5");
 
-  EXPECT_TRUE(recentItems.remove("3"));
-  EXPECT_THAT(recentItems, ElementsAre("5", "4", "2", "1"));
+  CHECK(recentItems.remove("3"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"5", "4", "2", "1"}));
 
-  EXPECT_FALSE(recentItems.remove("6"));  // Non-existent item
-  EXPECT_THAT(recentItems, ElementsAre("5", "4", "2", "1"));
+  CHECK_FALSE(recentItems.remove("6"));  // Non-existent item
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"5", "4", "2", "1"}));
 
-  EXPECT_TRUE(recentItems.remove("1"));
-  EXPECT_THAT(recentItems, ElementsAre("5", "4", "2"));
+  CHECK(recentItems.remove("1"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"5", "4", "2"}));
 
   recentItems.add("1");
-  EXPECT_THAT(recentItems, ElementsAre("1", "5", "4", "2"));
+  CHECK_THAT(recentItems, RangeEquals(std::vector<std::string>{"1", "5", "4", "2"}));
 }
-

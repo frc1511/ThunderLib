@@ -1,48 +1,46 @@
 {
-    "fileName": "ThunderLib2026.json",
+    "fileName": "ThunderLib2027.json",
     "name": "ThunderLib",
-    "version": "2026.0.3",
-    "frcYear": "2026",
+    "version": "2027.0.0",
+    "wpilibVersion": "2027.1-1",
     "uuid": "e5b81076-0ebf-42de-b028-41b49cacbcbe",
     "mavenUrls": [
         "https://frc1511.github.io/thunderlib/repo"
     ],
-    "jsonUrl": "https://frc1511.github.io/thunderlib/ThunderLib2026.json",
+    "jsonUrl": "https://frc1511.github.io/thunderlib/ThunderLib2027.json",
     "javaDependencies": [
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-java",
-            "version": "2026.0.3"
+            "version": "2027.0.0"
         }
     ],
     "jniDependencies": [
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-core",
-            "version": "2026.0.3",
+            "version": "2027.0.0",
             "skipInvalidPlatforms": true,
             "isJar": false,
             "validPlatforms": [
                 "windowsx86-64",
+                "linuxsystemcore",
                 "linuxarm64",
                 "linuxx86-64",
-                "linuxathena",
-                "linuxarm32",
                 "osxuniversal"
             ]
         },
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-driver",
-            "version": "2026.0.3",
+            "version": "2027.0.0",
             "skipInvalidPlatforms": true,
             "isJar": false,
             "validPlatforms": [
                 "windowsx86-64",
+                "linuxsystemcore",
                 "linuxarm64",
                 "linuxx86-64",
-                "linuxathena",
-                "linuxarm32",
                 "osxuniversal"
             ]
         }
@@ -51,51 +49,48 @@
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-cpp",
-            "version": "2026.0.3",
+            "version": "2027.0.0",
             "libName": "ThunderLib",
             "headerClassifier": "headers",
             "sharedLibrary": false,
             "skipInvalidPlatforms": true,
             "binaryPlatforms": [
                 "windowsx86-64",
+                "linuxsystemcore",
                 "linuxarm64",
                 "linuxx86-64",
-                "linuxathena",
-                "linuxarm32",
                 "osxuniversal"
             ]
         },
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-core",
-            "version": "2026.0.3",
+            "version": "2027.0.0",
             "libName": "ThunderLibCore",
             "headerClassifier": "headers",
             "sharedLibrary": true,
             "skipInvalidPlatforms": true,
             "binaryPlatforms": [
                 "windowsx86-64",
+                "linuxsystemcore",
                 "linuxarm64",
                 "linuxx86-64",
-                "linuxathena",
-                "linuxarm32",
                 "osxuniversal"
             ]
         },
         {
             "groupId": "com.thunder.lib",
             "artifactId": "ThunderLib-driver",
-            "version": "2026.0.3",
+            "version": "2027.0.0",
             "libName": "ThunderLibDriver",
             "headerClassifier": "headers",
             "sharedLibrary": true,
             "skipInvalidPlatforms": true,
             "binaryPlatforms": [
                 "windowsx86-64",
+                "linuxsystemcore",
                 "linuxarm64",
                 "linuxx86-64",
-                "linuxathena",
-                "linuxarm32",
                 "osxuniversal"
             ]
         }

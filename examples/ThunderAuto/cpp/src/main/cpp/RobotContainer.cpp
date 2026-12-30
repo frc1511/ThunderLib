@@ -6,9 +6,9 @@
 
 #include "commands/ExampleCommand.h"
 
-#include <frc2/command/button/Trigger.h>
-#include <frc2/command/Commands.h>
-#include <frc/RobotState.h>
+#include <wpi/commands2/button/Trigger.hpp>
+#include <wpi/commands2/Commands.hpp>
+#include <wpi/driverstation/RobotState.hpp>
 
 #include <cstdio>
 
@@ -28,30 +28,30 @@ RobotContainer::RobotContainer() {
    *
    * If left unregistered, a None command will be used in its place.
    */
-  autoProject->registerActionCommand("ScoreCone_High", frc2::cmd::Print("Scored Cone at High"));
-  autoProject->registerActionCommand("ScoreCone_Middle", frc2::cmd::Print("Scored Cone at Middle"));
+  autoProject->registerActionCommand("ScoreCone_High", wpi::cmd::Print("Scored Cone at High"));
+  autoProject->registerActionCommand("ScoreCone_Middle", wpi::cmd::Print("Scored Cone at Middle"));
   autoProject->registerActionCommand(
       "ScoreCube_High",
-      frc2::cmd::Print("Scoring Cube at High")
-          .AndThen(frc2::cmd::Wait(0.5_s).RaceWith(frc2::cmd::Run([] { std::puts("Scoring..."); })))
-          .AndThen(frc2::cmd::Print("Scored Cube at High")));
+      wpi::cmd::Print("Scoring Cube at High")
+          .AndThen(wpi::cmd::Wait(0.5_s).RaceWith(wpi::cmd::Run([] { std::puts("Scoring..."); })))
+          .AndThen(wpi::cmd::Print("Scored Cube at High")));
 
-  autoProject->registerActionCommand("MoveArm_High", frc2::cmd::Print("Moving Arm to High")
-                                                         .AndThen(frc2::cmd::Wait(0.5_s))
-                                                         .AndThen(frc2::cmd::Print("Moved Arm to High")));
+  autoProject->registerActionCommand("MoveArm_High", wpi::cmd::Print("Moving Arm to High")
+                                                         .AndThen(wpi::cmd::Wait(0.5_s))
+                                                         .AndThen(wpi::cmd::Print("Moved Arm to High")));
 
-  autoProject->registerActionCommand("MoveArm_Middle", frc2::cmd::Print("Moving Arm to Middle")
-                                                           .AndThen(frc2::cmd::Wait(0.5_s))
-                                                           .AndThen(frc2::cmd::Print("Moved Arm to Middle")));
+  autoProject->registerActionCommand("MoveArm_Middle", wpi::cmd::Print("Moving Arm to Middle")
+                                                           .AndThen(wpi::cmd::Wait(0.5_s))
+                                                           .AndThen(wpi::cmd::Print("Moved Arm to Middle")));
 
-  autoProject->registerActionCommand("MoveArm_Low", frc2::cmd::Print("Moving Arm to Low")
-                                                        .AndThen(frc2::cmd::Wait(0.5_s))
-                                                        .AndThen(frc2::cmd::Print("Moved Arm to Low")));
+  autoProject->registerActionCommand("MoveArm_Low", wpi::cmd::Print("Moving Arm to Low")
+                                                        .AndThen(wpi::cmd::Wait(0.5_s))
+                                                        .AndThen(wpi::cmd::Print("Moved Arm to Low")));
 
-  autoProject->registerActionCommand("ConeIntake_Start", frc2::cmd::Print("Cone Intake Started"));
-  autoProject->registerActionCommand("ConeIntake_Stop", frc2::cmd::Print("Cone Intake Stopped"));
+  autoProject->registerActionCommand("ConeIntake_Start", wpi::cmd::Print("Cone Intake Started"));
+  autoProject->registerActionCommand("ConeIntake_Stop", wpi::cmd::Print("Cone Intake Stopped"));
 
-  autoProject->registerActionCommand("NotifyDone", frc2::cmd::Print("Notification Done"));
+  autoProject->registerActionCommand("NotifyDone", wpi::cmd::Print("Notification Done"));
 
   /**
    * Register any conditions used by auto modes in the project.
@@ -59,7 +59,7 @@ RobotContainer::RobotContainer() {
   autoProject->registerBooleanCondition("HasGamePiece", [] { return true; });
 
   /**
-   * Create a sendable chooser at the SmartDashboard location "Auto_Mode".
+   * Create a sendable chooser at the dashboard location "Auto_Mode".
    *
    * This chooser will automatically re-publish when changes are made.
    */
@@ -94,11 +94,11 @@ RobotContainer::RobotContainer() {
 
   autoProject2->registerActionCommand(
       "ShootAll",
-      frc2::cmd::Print("Shoot started")
-          .AndThen(frc2::cmd::Wait(1.0_s).RaceWith(frc2::cmd::Run([] { std::puts("Shooting..."); })))
-          .AndThen(frc2::cmd::Print("Shoot all cargo")));
-  autoProject2->registerActionCommand("StartIntake", frc2::cmd::Print("Intake Started"));
-  autoProject2->registerActionCommand("StopIntake", frc2::cmd::Print("Intake Stopped"));
+      wpi::cmd::Print("Shoot started")
+          .AndThen(wpi::cmd::Wait(1.0_s).RaceWith(wpi::cmd::Run([] { std::puts("Shooting..."); })))
+          .AndThen(wpi::cmd::Print("Shoot all cargo")));
+  autoProject2->registerActionCommand("StartIntake", wpi::cmd::Print("Intake Started"));
+  autoProject2->registerActionCommand("StopIntake", wpi::cmd::Print("Intake Stopped"));
 
   autoChooser->includeProjectSource(autoProject2);
   autoChooser->addTrajectoryFromProject(autoProject2->getName(), "Full5Cargo");
@@ -106,21 +106,21 @@ RobotContainer::RobotContainer() {
 
 void RobotContainer::ConfigureBindings() {
   // Swerve drive
-  driveSubsystem.SetDefaultCommand(frc2::cmd::Run(
+  driveSubsystem.SetDefaultCommand(wpi::cmd::Run(
       [this] {
-        if (!frc::RobotState::IsTeleop())
+        if (!wpi::RobotState::IsTeleop())
           return;
 
-        const units::meters_per_second_t xSpeed =
-            -frc::ApplyDeadband(driverController.GetLeftY(), OperatorConstants::kDeadband) *
+        const wpi::units::meters_per_second_t xSpeed =
+            -wpi::math::ApplyDeadband(driverController.GetLeftY(), OperatorConstants::kDeadband) *
             DriveConstants::kMaxVelocity;
 
-        const units::meters_per_second_t ySpeed =
-            -frc::ApplyDeadband(driverController.GetLeftX(), OperatorConstants::kDeadband) *
+        const wpi::units::meters_per_second_t ySpeed =
+            -wpi::math::ApplyDeadband(driverController.GetLeftX(), OperatorConstants::kDeadband) *
             DriveConstants::kMaxVelocity;
 
-        const units::radians_per_second_t rot =
-            -frc::ApplyDeadband(driverController.GetRightX(), OperatorConstants::kDeadband) *
+        const wpi::units::radians_per_second_t rot =
+            -wpi::math::ApplyDeadband(driverController.GetRightX(), OperatorConstants::kDeadband) *
             DriveConstants::kMaxAngularVelocity;
 
         driveSubsystem.Drive(xSpeed, ySpeed, rot, fieldRelative);
@@ -128,9 +128,9 @@ void RobotContainer::ConfigureBindings() {
       {&driveSubsystem}));
 
   // Triangle button to toggle field-relative driving
-  driverController.Triangle().ToggleOnTrue(frc2::cmd::RunOnce([this] { fieldRelative = !fieldRelative; }));
+  driverController.Triangle().ToggleOnTrue(wpi::cmd::RunOnce([this] { fieldRelative = !fieldRelative; }));
 }
 
-frc2::CommandPtr RobotContainer::GetAutonomousCommand() {
+wpi::cmd::CommandPtr RobotContainer::GetAutonomousCommand() {
   return autoChooser->getSelectedCommand();
 }

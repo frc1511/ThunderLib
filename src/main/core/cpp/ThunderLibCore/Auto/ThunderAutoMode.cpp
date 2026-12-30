@@ -1,7 +1,7 @@
 #include <ThunderLibCore/Auto/ThunderAutoMode.hpp>
 #include <ThunderLibCore/Error.hpp>
 #include <ThunderLibCore/Math.hpp>
-#include <fmt/format.h>
+#include <spdlog/fmt/fmt.h>
 #include <random>
 #include <queue>
 
@@ -65,7 +65,7 @@ bool operator==(const std::unique_ptr<ThunderAutoModeStep>& lhs,
 }
 
 ThunderAutoModeStepTrajectoryBehavior ThunderAutoModeTrajectoryStep::getTrajectoryBehavior(
-    std::optional<frc::Pose2d> previousStepEndPose,
+    std::optional<wpi::math::Pose2d> previousStepEndPose,
     const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept {
   (void)previousStepEndPose;
 
@@ -86,7 +86,7 @@ ThunderAutoModeStepTrajectoryBehavior ThunderAutoModeTrajectoryStep::getTrajecto
 }
 
 static ThunderAutoModeStepTrajectoryBehaviorTreeNode GetStepSequenceTrajectoryBehaviorTree(
-    std::optional<frc::Pose2d> previousStepEndPose,
+    std::optional<wpi::math::Pose2d> previousStepEndPose,
     const std::list<std::unique_ptr<ThunderAutoModeStep>>& branch,
     const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) noexcept {
   ThunderAutoModeStepTrajectoryBehavior behavior;
@@ -207,7 +207,7 @@ ThunderAutoModeBoolBranchStep& ThunderAutoModeBoolBranchStep::operator=(
 }
 
 ThunderAutoModeStepTrajectoryBehaviorTreeNode ThunderAutoModeBoolBranchStep::getTrajectoryBehaviorTree(
-    std::optional<frc::Pose2d> previousStepEndPose,
+    std::optional<wpi::math::Pose2d> previousStepEndPose,
     const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept {
   ThunderAutoModeStepTrajectoryBehaviorTreeNode combinedBehaviorTree;
   combinedBehaviorTree.childrenMap[true] =
@@ -322,7 +322,7 @@ ThunderAutoModeSwitchBranchStep& ThunderAutoModeSwitchBranchStep::operator=(
 }
 
 ThunderAutoModeStepTrajectoryBehaviorTreeNode ThunderAutoModeSwitchBranchStep::getTrajectoryBehaviorTree(
-    std::optional<frc::Pose2d> previousStepEndPose,
+    std::optional<wpi::math::Pose2d> previousStepEndPose,
     const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept {
   ThunderAutoModeStepTrajectoryBehaviorTreeNode defaultBranchBehaviorTree =
       GetStepSequenceTrajectoryBehaviorTree(previousStepEndPose, defaultBranch, trajectories);
@@ -337,7 +337,7 @@ ThunderAutoModeStepTrajectoryBehaviorTreeNode ThunderAutoModeSwitchBranchStep::g
   combinedBehaviorTree.childrenVec.push_back(std::move(defaultBranchBehaviorTree));
   ThunderAutoModeStepTrajectoryBehavior& combinedBehavior = combinedBehaviorTree.behavior;
 
-  std::optional<frc::Pose2d> endPose = defaultBranchBehavior.endPose;
+  std::optional<wpi::math::Pose2d> endPose = defaultBranchBehavior.endPose;
   bool endPoseFound = endPose.has_value();
 
   for (const auto& [value, branch] : caseBranches) {
@@ -747,7 +747,7 @@ ThunderAutoModeStepTrajectoryBehaviorTreeNode ThunderAutoMode::getTrajectoryBeha
   return GetStepSequenceTrajectoryBehaviorTree(std::nullopt, steps, trajectories);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoModeStepType& stepType) {
+static void to_json(nlohmann::json& json, const ThunderAutoModeStepType& stepType) {
   switch (stepType) {
     case ThunderAutoModeStepType::ACTION:
       json = "action";
@@ -766,7 +766,7 @@ static void to_json(wpi::json& json, const ThunderAutoModeStepType& stepType) {
   }
 }
 
-static void from_json(const wpi::json& json, ThunderAutoModeStepType& stepType) {
+static void from_json(const nlohmann::json& json, ThunderAutoModeStepType& stepType) {
   std::string typeStr = json.get<std::string>();
   if (typeStr == "action") {
     stepType = ThunderAutoModeStepType::ACTION;
@@ -781,9 +781,9 @@ static void from_json(const wpi::json& json, ThunderAutoModeStepType& stepType) 
   }
 }
 
-static void to_json(wpi::json& json, const std::unique_ptr<ThunderAutoModeStep>& step);
+static void to_json(nlohmann::json& json, const std::unique_ptr<ThunderAutoModeStep>& step);
 
-static void to_json(wpi::json& json, const ThunderAutoModeStep& step) {
+static void to_json(nlohmann::json& json, const ThunderAutoModeStep& step) {
   json["type"] = step.type();
 
   switch (step.type()) {
@@ -814,7 +814,7 @@ static void to_json(wpi::json& json, const ThunderAutoModeStep& step) {
       const auto& branchSwitchStep = static_cast<const ThunderAutoModeSwitchBranchStep&>(step);
 
       if (!branchSwitchStep.caseBranches.empty()) {
-        wpi::json caseBranchesJson;
+        nlohmann::json caseBranchesJson;
         for (const auto& [key, value] : branchSwitchStep.caseBranches) {
           caseBranchesJson[std::to_string(key)] = value;
         }
@@ -832,12 +832,12 @@ static void to_json(wpi::json& json, const ThunderAutoModeStep& step) {
   }
 }
 
-static void to_json(wpi::json& json, const std::unique_ptr<ThunderAutoModeStep>& step) {
+static void to_json(nlohmann::json& json, const std::unique_ptr<ThunderAutoModeStep>& step) {
   ThunderLibCoreAssert(step != nullptr, "Step is null?");
   json = *step;
 }
 
-static void from_json(const wpi::json& json, std::unique_ptr<ThunderAutoModeStep>& step) {
+static void from_json(const nlohmann::json& json, std::unique_ptr<ThunderAutoModeStep>& step) {
   ThunderAutoModeStepType stepType = json.at("type").get<ThunderAutoModeStepType>();
   switch (stepType) {
     case ThunderAutoModeStepType::ACTION: {
@@ -868,7 +868,7 @@ static void from_json(const wpi::json& json, std::unique_ptr<ThunderAutoModeStep
     case ThunderAutoModeStepType::BRANCH_SWITCH: {
       auto branchSwitchStep = std::make_unique<ThunderAutoModeSwitchBranchStep>();
       if (json.contains("case_branches")) {
-        const wpi::json& nextStepsJson = json.at("case_branches");
+        const nlohmann::json& nextStepsJson = json.at("case_branches");
         for (const auto& [key, value] : nextStepsJson.items()) {
           int caseValue = std::stoi(key);
           branchSwitchStep->caseBranches[caseValue] = value;
@@ -887,11 +887,11 @@ static void from_json(const wpi::json& json, std::unique_ptr<ThunderAutoModeStep
   }
 }
 
-void to_json(wpi::json& json, const ThunderAutoMode& mode) {
+void to_json(nlohmann::json& json, const ThunderAutoMode& mode) {
   json["steps"] = mode.steps;
 }
 
-void from_json(const wpi::json& json, ThunderAutoMode& mode) {
+void from_json(const nlohmann::json& json, ThunderAutoMode& mode) {
   json.at("steps").get_to(mode.steps);
 }
 

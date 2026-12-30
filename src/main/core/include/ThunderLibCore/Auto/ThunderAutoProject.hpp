@@ -7,9 +7,9 @@
 #include <ThunderLibCore/Auto/ThunderAutoOutputTrajectory.hpp>
 #include <ThunderLibCore/Types.hpp>
 
-#include <frc/geometry/Pose2d.h>
-#include <units/length.h>
-#include <wpi/json.h>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <wpi/units/length.hpp>
+#include <nlohmann/json.hpp>
 
 #include <string_view>
 #include <filesystem>
@@ -66,7 +66,7 @@ struct ThunderAutoProjectSettings {
 
   DriveControllerType driveController;
   Measurement2d robotSize;
-  units::meter_t robotCornerRadius = 0.2_m;
+  wpi::units::meter_t robotCornerRadius = 0.2_m;
 
   bool autoSave;
   bool autoCSVExport;
@@ -83,7 +83,7 @@ struct ThunderAutoProjectSettings {
    * @param version The project version.
    */
   ThunderAutoProjectSettings(const std::filesystem::path& path,
-                             const wpi::json& json,
+                             const nlohmann::json& json,
                              const ThunderAutoProjectVersion& version);
 
   /**
@@ -94,7 +94,7 @@ struct ThunderAutoProjectSettings {
    * @param version The project version.
    */
   void fromJson(const std::filesystem::path& path,
-                const wpi::json& json,
+                const nlohmann::json& json,
                 const ThunderAutoProjectVersion& version);
 
   void setProjectPath(const std::filesystem::path& path) noexcept;
@@ -102,8 +102,8 @@ struct ThunderAutoProjectSettings {
   bool operator==(const ThunderAutoProjectSettings& other) const noexcept = default;
 
  private:
-  void fromJsonPre2026Version(const wpi::json& json);
-  void fromJsonCurrentVersion(const wpi::json& json);
+  void fromJsonPre2026Version(const nlohmann::json& json);
+  void fromJsonCurrentVersion(const nlohmann::json& json);
 };
 
 enum class ThunderAutoActionType {
@@ -174,7 +174,7 @@ struct ThunderAutoProjectState {
    * @param json The JSON object containing the state.
    * @param version The project version.
    */
-  ThunderAutoProjectState(const wpi::json& json, const ThunderAutoProjectVersion& version);
+  ThunderAutoProjectState(const nlohmann::json& json, const ThunderAutoProjectVersion& version);
 
   ThunderAutoProjectState(const ThunderAutoProjectState& other) noexcept;
   ThunderAutoProjectState& operator=(const ThunderAutoProjectState& other) noexcept;
@@ -185,7 +185,7 @@ struct ThunderAutoProjectState {
    * @param json The JSON object containing the state.
    * @param version The project version.
    */
-  void fromJson(const wpi::json& json, const ThunderAutoProjectVersion& version);
+  void fromJson(const nlohmann::json& json, const ThunderAutoProjectVersion& version);
 
   bool operator==(const ThunderAutoProjectState& other) const noexcept {
     return trajectories == other.trajectories && autoModes == other.autoModes &&
@@ -323,8 +323,8 @@ struct ThunderAutoProjectState {
   void autoModeDuplicate(const std::string& oldAutoModeName, const std::string& newAutoModeName);
 
  private:
-  void fromJsonPre2026Version(const wpi::json& json);
-  void fromJsonCurrentVersion(const wpi::json& json);
+  void fromJsonPre2026Version(const nlohmann::json& json);
+  void fromJsonCurrentVersion(const nlohmann::json& json);
 
   void validateActionsAndTrajectories();
   void validateActionsAndTrajectoriesInAutoModeStep(const std::unique_ptr<ThunderAutoModeStep>& step);
@@ -353,7 +353,7 @@ class ThunderAutoProject {
 
   ThunderAutoProject(const std::filesystem::path& path,
                      const ThunderAutoProjectVersion& version,
-                     const wpi::json& json);
+                     const nlohmann::json& json);
 
   ~ThunderAutoProject() noexcept = default;
 

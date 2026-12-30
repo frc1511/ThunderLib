@@ -2,8 +2,8 @@
 
 #include <ThunderLib/Auto/ThunderAutoTrajectory.hpp>
 #include <ThunderLib/Auto/ThunderAutoMode.hpp>
-#include <frc2/command/Command.h>
-#include <frc2/command/CommandPtr.h>
+#include <wpi/commands2/Command.hpp>
+#include <wpi/commands2/CommandPtr.hpp>
 #include <unordered_map>
 #include <unordered_set>
 #include <filesystem>
@@ -87,7 +87,7 @@ class ThunderAutoProject final {
    * @param actionName The name of the action.
    * @param command    The command to be executed when the action is called.
    */
-  void registerActionCommand(const std::string& actionName, frc2::CommandPtr command);
+  void registerActionCommand(const std::string& actionName, wpi::cmd::CommandPtr command);
 
   /**
    * Register an action command that is used in a trajectory or auto mode. If an action is already registered
@@ -97,7 +97,7 @@ class ThunderAutoProject final {
    * @param actionNameame The name of the action.
    * @param command       The command to be executed when the action is called.
    */
-  void registerActionCommand(const std::string& actionName, std::shared_ptr<frc2::Command> command);
+  void registerActionCommand(const std::string& actionName, std::shared_ptr<wpi::cmd::Command> command);
 
   /**
    * Check if an action command with the given name is registered.
@@ -136,7 +136,7 @@ class ThunderAutoProject final {
    *
    * @return A CommandPtr representing the action command, or a None command if not found.
    */
-  frc2::CommandPtr getActionCommand(const std::string& actionName) const noexcept;
+  wpi::cmd::CommandPtr getActionCommand(const std::string& actionName) const noexcept;
 
   using BooleanConditionFunc = std::function<bool()>;
 
@@ -318,7 +318,7 @@ class ThunderAutoProject final {
  private:
   driver::ThunderAutoProject* m_handle;
 
-  std::unordered_map<std::string, std::shared_ptr<frc2::Command>> m_actionCommands;
+  std::unordered_map<std::string, std::shared_ptr<wpi::cmd::Command>> m_actionCommands;
   std::unordered_map<std::string, BooleanConditionFunc> m_booleanConditions;
   std::unordered_map<std::string, SwitchConditionFunc> m_switchConditions;
 };

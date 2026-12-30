@@ -3,9 +3,9 @@
 
 namespace thunder::driver {
 
-ThunderAutoTrajectory::ThunderAutoTrajectory(
-    std::shared_ptr<core::ThunderAutoOutputTrajectory> trajectory) noexcept
-    : m_trajectory(std::move(trajectory)) {}
+ThunderAutoTrajectory::ThunderAutoTrajectory(std::shared_ptr<core::ThunderAutoOutputTrajectory> trajectory,
+                                             const core::Measurement2d& fieldSize) noexcept
+    : m_trajectory(std::move(trajectory)), m_fieldSize(fieldSize) {}
 
 ThunderAutoTrajectory::~ThunderAutoTrajectory() = default;
 
@@ -13,7 +13,7 @@ bool ThunderAutoTrajectory::isValid() const noexcept {
   return m_trajectory != nullptr;
 }
 
-ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(units::second_t time) const noexcept {
+ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(wpi::units::second_t time) const noexcept {
   if (!isValid() || m_trajectory->points.empty() || time < 0_s) {
     return ThunderAutoTrajectoryState{};
   }
@@ -21,9 +21,9 @@ ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(units::second_t time) c
   const auto& points = m_trajectory->points;
 
   // First element with time >= requested time
-  const auto lowerBound = std::lower_bound(
-      points.begin(), points.end(), time,
-      [](const core::ThunderAutoOutputTrajectoryPoint& point, units::second_t t) { return point.time < t; });
+  const auto lowerBound = std::lower_bound(points.begin(), points.end(), time,
+                                           [](const core::ThunderAutoOutputTrajectoryPoint& point,
+                                              wpi::units::second_t t) { return point.time < t; });
 
   if (lowerBound == points.begin()) {
     return getInitialState();
@@ -43,14 +43,14 @@ ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(units::second_t time) c
   // Linear interpolation.
   const double t = (time - prev.time).value() / (next.time - prev.time).value();
 
-  frc::Pose2d pose = prev.pose.Exp(prev.pose.Log(next.pose) * t);
+  wpi::math::Pose2d pose = prev.pose + ((next.pose - prev.pose).Log() * t).Exp();
 
-  frc::ChassisSpeeds chassisSpeeds;
+  wpi::math::ChassisVelocities chassisSpeeds;
   chassisSpeeds.vx = core::Lerp(prev.chassisSpeeds.vx, next.chassisSpeeds.vx, t);
   chassisSpeeds.vy = core::Lerp(prev.chassisSpeeds.vy, next.chassisSpeeds.vy, t);
   chassisSpeeds.omega = core::Lerp(prev.chassisSpeeds.omega, next.chassisSpeeds.omega, t);
 
-  units::meters_per_second_t linearVelocity = core::Lerp(prev.linearVelocity, next.linearVelocity, t);
+  wpi::units::meters_per_second_t linearVelocity = core::Lerp(prev.linearVelocity, next.linearVelocity, t);
 
   const core::CanonicalAngle prevHeading(prev.heading);
   const core::CanonicalAngle nextHeading(next.heading);
@@ -65,7 +65,7 @@ ThunderAutoTrajectoryState ThunderAutoTrajectory::sample(units::second_t time) c
   return state;
 }
 
-units::second_t ThunderAutoTrajectory::getDuration() const noexcept {
+wpi::units::second_t ThunderAutoTrajectory::getDuration() const noexcept {
   if (!isValid()) {
     return 0_s;
   }
@@ -108,18 +108,17 @@ const std::string& ThunderAutoTrajectory::getEndAction() const noexcept {
   return m_trajectory->endAction;
 }
 
-const std::map<units::second_t, std::string>& ThunderAutoTrajectory::getStopActions()
-    const noexcept {
+const std::map<wpi::units::second_t, std::string>& ThunderAutoTrajectory::getStopActions() const noexcept {
   if (!isValid()) {
-    static const std::map<units::second_t, std::string> emptyMap;
+    static const std::map<wpi::units::second_t, std::string> emptyMap;
     return emptyMap;
   }
   return m_trajectory->stopActions;
 }
 
-const std::multimap<units::second_t, std::string>& ThunderAutoTrajectory::getActions() const noexcept {
+const std::multimap<wpi::units::second_t, std::string>& ThunderAutoTrajectory::getActions() const noexcept {
   if (!isValid()) {
-    static const std::multimap<units::second_t, std::string> emptyMultimap;
+    static const std::multimap<wpi::units::second_t, std::string> emptyMultimap;
     return emptyMultimap;
   }
   return m_trajectory->actions;
@@ -137,11 +136,21 @@ ThunderAutoTrajectoryState ThunderAutoTrajectory::getState(size_t index) const n
 
 ThunderAutoTrajectoryState ThunderAutoTrajectory::toState(
     const core::ThunderAutoOutputTrajectoryPoint& point) const noexcept {
+  // The WPILib coordinate system is centered on the field and rotated 180 degrees from ThunderAuto's.
+  const wpi::math::Pose2d pose(m_fieldSize.width / 2.0 - point.position.x,
+                               m_fieldSize.length / 2.0 - point.position.y, point.rotation.supplementary());
+
+  const wpi::math::ChassisVelocities chassisSpeeds{
+      .vx = -point.chassisSpeeds.vx,
+      .vy = -point.chassisSpeeds.vy,
+      .omega = point.chassisSpeeds.omega,
+  };
+
   ThunderAutoTrajectoryState state = {.time = point.time,
-                                      .pose = frc::Pose2d(point.position.x, point.position.y, point.rotation),
-                                      .chassisSpeeds = point.chassisSpeeds,
+                                      .pose = pose,
+                                      .chassisSpeeds = chassisSpeeds,
                                       .linearVelocity = point.linearVelocity,
-                                      .heading = point.heading};
+                                      .heading = point.heading.supplementary()};
   return state;
 }
 

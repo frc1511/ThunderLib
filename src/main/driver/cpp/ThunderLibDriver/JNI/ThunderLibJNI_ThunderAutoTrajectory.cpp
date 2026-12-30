@@ -9,7 +9,7 @@ static jobject ConvertThunderAutoTrajectoryStateToJava(JNIEnv* env, const Thunde
   jobject statePoseRotation2d = Rotation2dConstruct(env, state.pose.Rotation().Radians().value());
   jobject statePose2d =
       Pose2dConstruct(env, state.pose.X().value(), state.pose.Y().value(), statePoseRotation2d);
-  jobject stateChassisSpeeds = ChassisSpeedsConstruct(
+  jobject stateChassisSpeeds = ChassisVelocitiesConstruct(
       env, state.chassisSpeeds.vx.value(), state.chassisSpeeds.vy.value(), state.chassisSpeeds.omega.value());
   jdouble stateLinearVelocityMetersPerSecond = state.linearVelocity.value();
   jobject stateHeadingRotation2d = Rotation2dConstruct(env, state.heading.Radians().value());
@@ -56,7 +56,7 @@ jobject Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1sample(JNI
   }
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  ThunderAutoTrajectoryState state = trajectory->sample(units::second_t(timeSeconds));
+  ThunderAutoTrajectoryState state = trajectory->sample(wpi::units::second_t(timeSeconds));
 
   jobject trajectoryState = ConvertThunderAutoTrajectoryStateToJava(env, state);
   return trajectoryState;
@@ -75,7 +75,7 @@ jdouble Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1getDuratio
     return 0.0;
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  units::second_t duration = trajectory->getDuration();
+  wpi::units::second_t duration = trajectory->getDuration();
 
   return duration.value();
 }
@@ -174,7 +174,7 @@ jobject Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1getStopTim
   }
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  const std::map<units::second_t, std::string> stopActions = trajectory->getStopActions();
+  const std::map<wpi::units::second_t, std::string> stopActions = trajectory->getStopActions();
 
   for (const auto& [stopTime, _] : stopActions) {
     jobject stopTimeDouble = DoubleConstruct(env, stopTime.value());
@@ -199,9 +199,9 @@ jstring Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1getStopAct
   }
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  const std::map<units::second_t, std::string> stopActions = trajectory->getStopActions();
+  const std::map<wpi::units::second_t, std::string> stopActions = trajectory->getStopActions();
 
-  auto it = stopActions.find(units::second_t(timeSeconds));
+  auto it = stopActions.find(wpi::units::second_t(timeSeconds));
   if (it == stopActions.end()) {
     return env->NewStringUTF("");
   }
@@ -225,7 +225,7 @@ jobject Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1getActionT
   }
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  const std::multimap<units::second_t, std::string>& actions = trajectory->getActions();
+  const std::multimap<wpi::units::second_t, std::string>& actions = trajectory->getActions();
 
   for (const auto& [actionTime, _] : actions) {
     jobject actionTimeDouble = DoubleConstruct(env, actionTime.value());
@@ -252,9 +252,9 @@ jobject Java_com_thunder_lib_jni_ThunderLibJNI_ThunderAutoTrajectory_1getActions
   }
 
   ThunderAutoTrajectory* trajectory = reinterpret_cast<ThunderAutoTrajectory*>(trajectoryHandle);
-  const std::multimap<units::second_t, std::string>& actions = trajectory->getActions();
+  const std::multimap<wpi::units::second_t, std::string>& actions = trajectory->getActions();
 
-  auto range = actions.equal_range(units::second_t(timeSeconds));
+  auto range = actions.equal_range(wpi::units::second_t(timeSeconds));
   for (auto it = range.first; it != range.second; ++it) {
     const std::string& action = it->second;
     jobject actionString = env->NewStringUTF(action.c_str());

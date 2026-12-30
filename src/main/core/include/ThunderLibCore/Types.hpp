@@ -3,11 +3,11 @@
 #include <ThunderLibCore/Concepts.hpp>
 #include <ThunderLibCore/Error.hpp>
 
-#include <frc/geometry/Rotation2d.h>
-#include <units/angle.h>
-#include <units/length.h>
+#include <wpi/math/geometry/Rotation2d.hpp>
+#include <wpi/units/angle.hpp>
+#include <wpi/units/length.hpp>
 #include <gcem.hpp>
-#include <wpi/json.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -218,34 +218,34 @@ using Vec2 = Vec<2, double>;
 using Vec3 = Vec<3, double>;
 using Vec4 = Vec<4, double>;
 
-void to_json(wpi::json& json, const Vec2& vec) noexcept;
-void from_json(const wpi::json& json, Vec2& vec);
-void to_json(wpi::json& json, const Vec3& vec) noexcept;
-void from_json(const wpi::json& json, Vec3& vec);
-void to_json(wpi::json& json, const Vec4& vec) noexcept;
-void from_json(const wpi::json& json, Vec4& vec);
+void to_json(nlohmann::json& json, const Vec2& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec2& vec);
+void to_json(nlohmann::json& json, const Vec3& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec3& vec);
+void to_json(nlohmann::json& json, const Vec4& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec4& vec);
 
 using Vec2i = Vec<2, int>;
 using Vec3i = Vec<3, int>;
 using Vec4i = Vec<4, int>;
 
-void to_json(wpi::json& json, const Vec2i& vec) noexcept;
-void from_json(const wpi::json& json, Vec2i& vec);
-void to_json(wpi::json& json, const Vec3i& vec) noexcept;
-void from_json(const wpi::json& json, Vec3i& vec);
-void to_json(wpi::json& json, const Vec4i& vec) noexcept;
-void from_json(const wpi::json& json, Vec4i& vec);
+void to_json(nlohmann::json& json, const Vec2i& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec2i& vec);
+void to_json(nlohmann::json& json, const Vec3i& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec3i& vec);
+void to_json(nlohmann::json& json, const Vec4i& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec4i& vec);
 
 using Vec2u = Vec<2, unsigned>;
 using Vec3u = Vec<3, unsigned>;
 using Vec4u = Vec<4, unsigned>;
 
-void to_json(wpi::json& json, const Vec2u& vec) noexcept;
-void from_json(const wpi::json& json, Vec2u& vec);
-void to_json(wpi::json& json, const Vec3u& vec) noexcept;
-void from_json(const wpi::json& json, Vec3u& vec);
-void to_json(wpi::json& json, const Vec4u& vec) noexcept;
-void from_json(const wpi::json& json, Vec4u& vec);
+void to_json(nlohmann::json& json, const Vec2u& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec2u& vec);
+void to_json(nlohmann::json& json, const Vec3u& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec3u& vec);
+void to_json(nlohmann::json& json, const Vec4u& vec) noexcept;
+void from_json(const nlohmann::json& json, Vec4u& vec);
 
 class CanonicalAngle {
   double m_cos = 1.0;
@@ -254,12 +254,12 @@ class CanonicalAngle {
  public:
   CanonicalAngle() = default;
 
-  /*implicit*/ CanonicalAngle(const frc::Rotation2d& rotation)
+  /*implicit*/ CanonicalAngle(const wpi::math::Rotation2d& rotation)
       : m_cos(rotation.Cos()), m_sin(rotation.Sin()) {}
 
-  /*implicit*/ CanonicalAngle(units::angle_unit auto value)  // NOLINT
-      : m_cos{gcem::cos(value.template convert<units::radian>().value())},
-        m_sin{gcem::sin(value.template convert<units::radian>().value())} {}
+  /*implicit*/ CanonicalAngle(wpi::units::angle_unit auto value)  // NOLINT
+      : m_cos{gcem::cos(value.template convert<wpi::units::radian>().value())},
+        m_sin{gcem::sin(value.template convert<wpi::units::radian>().value())} {}
 
   CanonicalAngle(double x, double y) {
     double magnitude = gcem::hypot(x, y);
@@ -274,13 +274,13 @@ class CanonicalAngle {
   double sin() const { return m_sin; }
   double tan() const { return m_sin / m_cos; }
 
-  units::radian_t radians() const { return units::radian_t{gcem::atan2(m_sin, m_cos)}; }
+  wpi::units::radian_t radians() const { return wpi::units::radian_t{gcem::atan2(m_sin, m_cos)}; }
 
-  units::degree_t degrees() const { return radians().convert<units::degree>(); }
+  wpi::units::degree_t degrees() const { return radians().convert<wpi::units::degree>(); }
 
-  /*implicit*/ operator frc::Rotation2d() const { return frc::Rotation2d{m_cos, m_sin}; }
+  /*implicit*/ operator wpi::math::Rotation2d() const { return wpi::math::Rotation2d{m_cos, m_sin}; }
 
-  /*implicit*/ operator units::angle_unit auto() const { return radians(); }
+  /*implicit*/ operator wpi::units::angle_unit auto() const { return radians(); }
 
   bool operator==(const CanonicalAngle& other) const {
     return gcem::hypot(cos() - other.cos(), sin() - other.sin()) < 1E-6;
@@ -312,12 +312,12 @@ class CanonicalAngle {
   bool isSupplementaryTo(const CanonicalAngle& other) const { return supplementary() == other; }
 };
 
-void to_json(wpi::json& json, const CanonicalAngle& angle) noexcept;
-void from_json(const wpi::json& json, CanonicalAngle& angle);
+void to_json(nlohmann::json& json, const CanonicalAngle& angle) noexcept;
+void from_json(const nlohmann::json& json, CanonicalAngle& angle);
 
-struct Displacement2d : public VecBase<2, units::meter_t> {
-  using value_type = units::meter_t;
-  using base_type = VecBase<2, units::meter_t>;
+struct Displacement2d : public VecBase<2, wpi::units::meter_t> {
+  using value_type = wpi::units::meter_t;
+  using base_type = VecBase<2, wpi::units::meter_t>;
   using type = Displacement2d;
 
   VECBASE_TYPE(Displacement2d, base_type)
@@ -333,17 +333,17 @@ struct Displacement2d : public VecBase<2, units::meter_t> {
     return Displacement2d{x / scalar, y / scalar};
   }
 
-  units::meter_t distance() const { return units::meter_t(gcem::hypot(x.value(), y.value())); }
+  wpi::units::meter_t distance() const { return wpi::units::meter_t(gcem::hypot(x.value(), y.value())); }
 
   CanonicalAngle angle() const { return CanonicalAngle{x.value(), y.value()}; }
 };
 
-void to_json(wpi::json& json, const Displacement2d& displacement) noexcept;
-void from_json(const wpi::json& json, Displacement2d& displacement);
+void to_json(nlohmann::json& json, const Displacement2d& displacement) noexcept;
+void from_json(const nlohmann::json& json, Displacement2d& displacement);
 
-struct Point2d : public VecBase<2, units::meter_t> {
-  using value_type = units::meter_t;
-  using base_type = VecBase<2, units::meter_t>;
+struct Point2d : public VecBase<2, wpi::units::meter_t> {
+  using value_type = wpi::units::meter_t;
+  using base_type = VecBase<2, wpi::units::meter_t>;
   using type = Point2d;
 
   VECBASE_TYPE(Point2d, base_type)
@@ -351,7 +351,7 @@ struct Point2d : public VecBase<2, units::meter_t> {
   value_type& x{this->data[0]};
   value_type& y{this->data[1]};
 
-  units::meter_t distanceTo(const Point2d& other) const {
+  wpi::units::meter_t distanceTo(const Point2d& other) const {
     Displacement2d displacement = other - *this;
     return displacement.distance();
   }
@@ -361,21 +361,21 @@ struct Point2d : public VecBase<2, units::meter_t> {
     return displacement.angle();
   }
 
-  Point2d extendAtAngle(const CanonicalAngle& angle, units::meter_t distance) const {
-    units::meter_t dx = gcem::cos(angle.radians().value()) * distance;
-    units::meter_t dy = gcem::sin(angle.radians().value()) * distance;
+  Point2d extendAtAngle(const CanonicalAngle& angle, wpi::units::meter_t distance) const {
+    wpi::units::meter_t dx = gcem::cos(angle.radians().value()) * distance;
+    wpi::units::meter_t dy = gcem::sin(angle.radians().value()) * distance;
     return Point2d{x + dx, y + dy};
   }
 
   Displacement2d operator-(const Point2d& other) const { return Displacement2d{x - other.x, y - other.y}; }
 };
 
-void to_json(wpi::json& json, const Point2d& point) noexcept;
-void from_json(const wpi::json& json, Point2d& point);
+void to_json(nlohmann::json& json, const Point2d& point) noexcept;
+void from_json(const nlohmann::json& json, Point2d& point);
 
-struct Measurement2d : public VecBase<2, units::meter_t> {
-  using value_type = units::meter_t;
-  using base_type = VecBase<2, units::meter_t>;
+struct Measurement2d : public VecBase<2, wpi::units::meter_t> {
+  using value_type = wpi::units::meter_t;
+  using base_type = VecBase<2, wpi::units::meter_t>;
   using type = Measurement2d;
 
   VECBASE_TYPE(Measurement2d, base_type)
@@ -386,8 +386,8 @@ struct Measurement2d : public VecBase<2, units::meter_t> {
   value_type& length{this->data[1]};
 };
 
-void to_json(wpi::json& json, const Measurement2d& measurement) noexcept;
-void from_json(const wpi::json& json, Measurement2d& measurement);
+void to_json(nlohmann::json& json, const Measurement2d& measurement) noexcept;
+void from_json(const nlohmann::json& json, Measurement2d& measurement);
 
 struct Rect {
   Vec2 min;
@@ -403,8 +403,8 @@ struct Rect {
   double height() const { return max.y - min.y; }
 };
 
-void to_json(wpi::json& json, const Rect& rect) noexcept;
-void from_json(const wpi::json& json, Rect& rect);
+void to_json(nlohmann::json& json, const Rect& rect) noexcept;
+void from_json(const nlohmann::json& json, Rect& rect);
 
 #undef VECBASE_TYPE
 

@@ -1,7 +1,7 @@
 #include <ThunderLib/Commands/ThunderAutoModeCommand.hpp>
 #include <ThunderLib/Commands/ThunderAutoTrajectoryCommand.hpp>
 #include <ThunderLibDriver/Logger.hpp>
-#include <frc2/command/CommandScheduler.h>
+#include <wpi/commands2/CommandScheduler.hpp>
 
 namespace thunder {
 
@@ -73,7 +73,7 @@ void ThunderAutoModeCommand::Execute() {
   if (m_isFinished || !m_currentStep)
     return;
 
-  if (!frc2::CommandScheduler::GetInstance().IsScheduled(m_currentStepCommand)) {
+  if (!wpi::cmd::CommandScheduler::GetInstance().IsScheduled(m_currentStepCommand)) {
     m_currentStepWasInitialized = false;
     nextStep();
   }
@@ -86,7 +86,7 @@ void ThunderAutoModeCommand::End(bool interrupted) {
   if (m_isFinished || !m_currentStep)
     return;
 
-  frc2::CommandScheduler::GetInstance().Cancel(m_currentStepCommand);
+  wpi::cmd::CommandScheduler::GetInstance().Cancel(m_currentStepCommand);
   m_isFinished = true;
 }
 
@@ -118,7 +118,7 @@ void ThunderAutoModeCommand::nextStep() {
   setupCurrentStep();
 
   if (!m_isFinished && m_currentStepCommand && !m_currentStepWasInitialized) {
-    frc2::CommandScheduler::GetInstance().Schedule(m_currentStepCommand);
+    wpi::cmd::CommandScheduler::GetInstance().Schedule(m_currentStepCommand);
     m_currentStepWasInitialized = true;  // Prevent double initialization during recursive calls.
   }
 }

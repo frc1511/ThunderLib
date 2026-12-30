@@ -1,16 +1,21 @@
 package com.thunder.lib.trajectory;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * Class representing a state in a trajectory for a robot.
+ *
+ * <p>Positions and rotations use WPILib's field coordinate system: the origin is
+ * the center of the field, and +X points toward the blue alliance wall. This is
+ * different from ThunderAuto, which shows positions measured from the corner of
+ * the field.
  */
 public class ThunderTrajectoryState {
   private double m_timeSeconds = 0.0;
   private Pose2d m_pose = new Pose2d();
-  private ChassisSpeeds m_chassisSpeeds = new ChassisSpeeds();
+  private ChassisVelocities m_chassisSpeeds = new ChassisVelocities();
   private double m_linearVelocityMetersPerSecond = 0.0;
   private Rotation2d m_heading = new Rotation2d();
 
@@ -32,7 +37,7 @@ public class ThunderTrajectoryState {
   public ThunderTrajectoryState(
       double timeSeconds,
       Pose2d pose,
-      ChassisSpeeds chassisSpeeds,
+      ChassisVelocities chassisSpeeds,
       double linearVelocityMetersPerSecond,
       Rotation2d heading) {
     m_timeSeconds = timeSeconds;
@@ -83,7 +88,7 @@ public class ThunderTrajectoryState {
    * 
    * @return Robot chassis speeds
    */
-  public ChassisSpeeds getChassisSpeeds() {
+  public ChassisVelocities getChassisSpeeds() {
     return m_chassisSpeeds;
   }
 
@@ -92,7 +97,7 @@ public class ThunderTrajectoryState {
    * 
    * @param chassisSpeeds Robot chassis speeds
    */
-  public void setChassisSpeeds(ChassisSpeeds chassisSpeeds) {
+  public void setChassisSpeeds(ChassisVelocities chassisSpeeds) {
     m_chassisSpeeds = chassisSpeeds;
   }
 

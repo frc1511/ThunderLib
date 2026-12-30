@@ -2,17 +2,17 @@ package frc.robot;
 
 // Modified version of SwerveModule class from WPILib SwerveBot example.
 
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.wpilibj.Encoder;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.motorcontrol.PWMSparkMax;
-import edu.wpi.first.wpilibj.simulation.EncoderSim;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.controller.SimpleMotorFeedforward;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.drivers.motor.PWMSparkMax;
+import org.wpilib.simulation.QuadratureEncoderSim;
 import static frc.robot.Constants.*;
 import static frc.robot.Constants.DriveConstants.*;
 
@@ -20,11 +20,11 @@ public class SwerveModule {
   private final PWMSparkMax driveMotor;
   private final PWMSparkMax turningMotor;
 
-  private final Encoder driveEncoder;
-  private final Encoder turningEncoder;
+  private final QuadratureEncoder driveEncoder;
+  private final QuadratureEncoder turningEncoder;
 
-  private final EncoderSim driveEncoderSim;
-  private final EncoderSim turningEncoderSim;
+  private final QuadratureEncoderSim driveEncoderSim;
+  private final QuadratureEncoderSim turningEncoderSim;
 
   // Gains are for example purposes only - must be determined for your own robot!
   private final PIDController drivePIDController = new PIDController(1, 0, 0);
@@ -61,8 +61,8 @@ public class SwerveModule {
     driveMotor = new PWMSparkMax(driveMotorChannel);
     turningMotor = new PWMSparkMax(turningMotorChannel);
 
-    driveEncoder = new Encoder(driveEncoderChannelA, driveEncoderChannelB);
-    turningEncoder = new Encoder(turningEncoderChannelA, turningEncoderChannelB);
+    driveEncoder = new QuadratureEncoder(driveEncoderChannelA, driveEncoderChannelB);
+    turningEncoder = new QuadratureEncoder(turningEncoderChannelA, turningEncoderChannelB);
 
     // Set the distance per pulse for the drive encoder. We can simply use the
     // distance traveled for one rotation of the wheel divided by the encoder
@@ -76,8 +76,8 @@ public class SwerveModule {
     // encoder resolution.
     turningEncoder.setDistancePerPulse(2 * Math.PI / kEncoderResolution);
 
-    driveEncoderSim = new EncoderSim(driveEncoder);
-    turningEncoderSim = new EncoderSim(turningEncoder);
+    driveEncoderSim = new QuadratureEncoderSim(driveEncoder);
+    turningEncoderSim = new QuadratureEncoderSim(turningEncoder);
 
     // Limit the PID Controller's input range between -pi and pi and set the input
     // to be continuous.
@@ -89,8 +89,8 @@ public class SwerveModule {
    *
    * @return The current state of the module.
    */
-  public SwerveModuleState getState() {
-    return new SwerveModuleState(
+  public SwerveModuleVelocity getVelocity() {
+    return new SwerveModuleVelocity(
         driveEncoder.getRate(), new Rotation2d(turningEncoder.getDistance()));
   }
 
@@ -107,37 +107,37 @@ public class SwerveModule {
   /**
    * Sets the desired state for the module.
    *
-   * @param desiredState Desired state with speed and angle.
+   * @param desiredVelocity Desired state with speed and angle.
    */
-  public void setDesiredState(SwerveModuleState desiredState) {
+  public void setDesiredVelocity(SwerveModuleVelocity desiredVelocity) {
     if (RobotBase.isSimulation()) {
-      setDesiredStateSim(desiredState);
+      setDesiredVelocitySim(desiredVelocity);
     } else {
-      setDesiredStateReal(desiredState);
+      setDesiredVelocityReal(desiredVelocity);
     }
   }
 
-  private void setDesiredStateReal(SwerveModuleState desiredState) {
+  private void setDesiredVelocityReal(SwerveModuleVelocity desiredVelocity) {
     Rotation2d encoderRotation = new Rotation2d(turningEncoder.getDistance());
 
-    // Optimize the reference state to avoid spinning further than 90 degrees
-    desiredState.optimize(encoderRotation);
+    // Optimize the desired velocity to avoid spinning further than 90 degrees
+    desiredVelocity = desiredVelocity.optimize(encoderRotation);
 
-    // Scale speed by cosine of angle error. This scales down movement perpendicular
+    // Scale velocity by cosine of angle error. This scales down movement perpendicular
     // to the desired direction of travel that can occur when modules change
     // directions. This results in smoother driving.
-    desiredState.cosineScale(encoderRotation);
+    desiredVelocity = desiredVelocity.cosineScale(encoderRotation);
 
     // Calculate the drive output from the drive PID controller.
 
     final double driveOutput = drivePIDController.calculate(driveEncoder.getRate(),
-        desiredState.speedMetersPerSecond);
+        desiredVelocity.velocity);
 
-    final double driveFeedforwardOutput = driveFeedforward.calculate(desiredState.speedMetersPerSecond);
+    final double driveFeedforwardOutput = driveFeedforward.calculate(desiredVelocity.velocity);
 
     // Calculate the turning motor output from the turning PID controller.
     final double turnOutput = turningPIDController.calculate(
-        turningEncoder.getDistance(), desiredState.angle.getRadians());
+        turningEncoder.getDistance(), desiredVelocity.angle.getRadians());
 
     final double turnFeedforwardOutput = turnFeedforward.calculate(turningPIDController.getSetpoint().velocity);
 
@@ -145,21 +145,21 @@ public class SwerveModule {
     turningMotor.setVoltage(turnOutput + turnFeedforwardOutput);
   }
 
-  private void setDesiredStateSim(SwerveModuleState desiredState) {
+  private void setDesiredVelocitySim(SwerveModuleVelocity desiredVelocity) {
     Rotation2d encoderRotation = new Rotation2d(turningEncoder.getDistance());
 
-    // Optimize the reference state to avoid spinning further than 90 degrees
-    desiredState.optimize(encoderRotation);
+    // Optimize the desired velocity to avoid spinning further than 90 degrees
+    desiredVelocity = desiredVelocity.optimize(encoderRotation);
 
-    // Scale speed by cosine of angle error. This scales down movement perpendicular
+    // Scale velocity by cosine of angle error. This scales down movement perpendicular
     // to the desired direction of travel that can occur when modules change
     // directions. This results in smoother driving.
-    desiredState.cosineScale(encoderRotation);
+    desiredVelocity = desiredVelocity.cosineScale(encoderRotation);
 
-    // Simulate setting the speed and angle by directly setting the encoder values.
-    driveEncoderSim.setRate(desiredState.speedMetersPerSecond);
+    // Simulate setting the velocity and angle by directly setting the encoder values.
+    driveEncoderSim.setRate(desiredVelocity.velocity);
     driveEncoderSim.setDistance(
-        driveEncoder.getDistance() + desiredState.speedMetersPerSecond * kPeriodSeconds);
-    turningEncoderSim.setDistance(desiredState.angle.getRadians());
+        driveEncoder.getDistance() + desiredVelocity.velocity * kPeriodSeconds);
+    turningEncoderSim.setDistance(desiredVelocity.angle.getRadians());
   }
 }

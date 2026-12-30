@@ -1,7 +1,7 @@
 #pragma once
 
-#include <frc/geometry/Rotation2d.h>
-#include <units/angle.h>
+#include <wpi/math/geometry/Rotation2d.hpp>
+#include <wpi/units/angle.hpp>
 #include <cassert>
 
 namespace thunder {
@@ -9,7 +9,7 @@ namespace types {
 
 /**
  * Represents an angle in the range of (-π, π].
- * This class is similar to frc::Rotation2d, but is designed to represent angles
+ * This class is similar to wpi::math::Rotation2d, but is designed to represent angles
  * in a more mathematically consistent way, avoiding issues with wrapping and
  * discontinuities.
  */
@@ -27,16 +27,16 @@ class CanonicalAngle {
    * Constructs a CanonicalAngle from a Rotation2d.
    * @param rotation The Rotation2d to convert to a CanonicalAngle.
    */
-  /*implicit*/ CanonicalAngle(const frc::Rotation2d& rotation)
+  /*implicit*/ CanonicalAngle(const wpi::math::Rotation2d& rotation)
       : m_cos(rotation.Cos()), m_sin(rotation.Sin()) {}
 
   /**
    * Constructs a CanonicalAngle with the specified angle value.
    * @param value The angle value.
    */
-  /*implicit*/ CanonicalAngle(units::angle_unit auto value)  // NOLINT
-      : m_cos{gcem::cos(value.template convert<units::radian>().value())},
-        m_sin{gcem::sin(value.template convert<units::radian>().value())} {}
+  /*implicit*/ CanonicalAngle(wpi::units::angle_unit auto value)  // NOLINT
+      : m_cos{gcem::cos(value.template convert<wpi::units::radian>().value())},
+        m_sin{gcem::sin(value.template convert<wpi::units::radian>().value())} {}
 
   /**
    * Constructs a CanonicalAngle with the specified x and y components.
@@ -54,13 +54,13 @@ class CanonicalAngle {
   double sin() const { return m_sin; }
   double tan() const { return m_sin / m_cos; }
 
-  units::radian_t radians() const { return units::radian_t{gcem::atan2(m_sin, m_cos)}; }
+  wpi::units::radian_t radians() const { return wpi::units::radian_t{gcem::atan2(m_sin, m_cos)}; }
 
-  units::degree_t degrees() const { return radians().convert<units::degree>(); }
+  wpi::units::degree_t degrees() const { return radians().convert<wpi::units::degree>(); }
 
-  /*implicit*/ operator frc::Rotation2d() const { return frc::Rotation2d{m_cos, m_sin}; }
+  /*implicit*/ operator wpi::math::Rotation2d() const { return wpi::math::Rotation2d{m_cos, m_sin}; }
 
-  /*implicit*/ operator units::angle_unit auto() const { return radians(); }
+  /*implicit*/ operator wpi::units::angle_unit auto() const { return radians(); }
 
   bool operator==(const CanonicalAngle& other) const {
     return gcem::hypot(cos() - other.cos(), sin() - other.sin()) < 1E-9;

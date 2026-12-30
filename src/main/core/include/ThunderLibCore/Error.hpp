@@ -6,7 +6,7 @@
 #include <exception>
 #include <string>
 #include <string_view>
-#include <fmt/format.h>
+#include <spdlog/fmt/fmt.h>
 
 namespace thunder::core {
 

@@ -7,8 +7,8 @@ static jmethodID s_rotation2dConstructor = nullptr;
 static jclass s_pose2dClass = nullptr;
 static jmethodID s_pose2dConstructor = nullptr;
 
-static jclass s_chassisSpeedsClass = nullptr;
-static jmethodID s_chassisSpeedsConstructor = nullptr;
+static jclass s_chassisVelocitiesClass = nullptr;
+static jmethodID s_chassisVelocitiesConstructor = nullptr;
 
 static jclass s_pairClass = nullptr;
 static jmethodID s_pairConstructor = nullptr;
@@ -73,42 +73,42 @@ jobject Pose2dConstruct(JNIEnv* env, jdouble xMeters, jdouble yMeters, jobject r
   return pose2d;
 }
 
-bool LoadChassisSpeedsClass(JNIEnv* env) {
-  jclass chassisSpeedsClass = env->FindClass(WPIMATH_CHASSISSPEEDS_SIGNATURE);
-  if (!chassisSpeedsClass)
+bool LoadChassisVelocitiesClass(JNIEnv* env) {
+  jclass chassisVelocitiesClass = env->FindClass(WPIMATH_CHASSISVELOCITIES_SIGNATURE);
+  if (!chassisVelocitiesClass)
     return false;
 
-  s_chassisSpeedsClass = static_cast<jclass>(env->NewGlobalRef(chassisSpeedsClass));
+  s_chassisVelocitiesClass = static_cast<jclass>(env->NewGlobalRef(chassisVelocitiesClass));
 
-  env->DeleteLocalRef(chassisSpeedsClass);
+  env->DeleteLocalRef(chassisVelocitiesClass);
 
-  // new ChassisSpeeds(double vxMetersPerSecond, double vyMetersPerSecond, double omegaRadiansPerSecond)
-  s_chassisSpeedsConstructor = env->GetMethodID(s_chassisSpeedsClass, "<init>", "(DDD)V");
-  if (!s_chassisSpeedsConstructor)
+  // new ChassisVelocities(double vx, double vy, double omega)
+  s_chassisVelocitiesConstructor = env->GetMethodID(s_chassisVelocitiesClass, "<init>", "(DDD)V");
+  if (!s_chassisVelocitiesConstructor)
     return false;
 
   return true;
 }
 
-void UnloadChassisSpeedsClass(JNIEnv* env) {
-  if (s_chassisSpeedsClass) {
-    env->DeleteGlobalRef(s_chassisSpeedsClass);
-    s_chassisSpeedsClass = nullptr;
-    s_chassisSpeedsConstructor = nullptr;
+void UnloadChassisVelocitiesClass(JNIEnv* env) {
+  if (s_chassisVelocitiesClass) {
+    env->DeleteGlobalRef(s_chassisVelocitiesClass);
+    s_chassisVelocitiesClass = nullptr;
+    s_chassisVelocitiesConstructor = nullptr;
   }
 }
 
-jobject ChassisSpeedsConstruct(JNIEnv* env,
-                               jdouble vxMetersPerSecond,
-                               jdouble vyMetersPerSecond,
-                               jdouble omegaRadiansPerSecond) {
-  jobject chassisSpeeds = env->NewObject(s_chassisSpeedsClass, s_chassisSpeedsConstructor, vxMetersPerSecond,
-                                         vyMetersPerSecond, omegaRadiansPerSecond);
+jobject ChassisVelocitiesConstruct(JNIEnv* env,
+                                   jdouble vxMetersPerSecond,
+                                   jdouble vyMetersPerSecond,
+                                   jdouble omegaRadiansPerSecond) {
+  jobject chassisSpeeds = env->NewObject(s_chassisVelocitiesClass, s_chassisVelocitiesConstructor,
+                                         vxMetersPerSecond, vyMetersPerSecond, omegaRadiansPerSecond);
   return chassisSpeeds;
 }
 
 bool LoadPairClass(JNIEnv* env) {
-  jclass pairClass = env->FindClass(WPIMATH_PAIR_SIGNATURE);
+  jclass pairClass = env->FindClass(WPIUTIL_PAIR_SIGNATURE);
   if (!pairClass)
     return false;
 

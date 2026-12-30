@@ -1,24 +1,15 @@
 #include <ThunderLibDriver/Auto/ThunderAutoProject.hpp>
 #include <ThunderLibDriver/Logger.hpp>
 #include <ThunderLibDriver/Error.hpp>
-
-struct HAL_ControlWord {
-  uint32_t enabled : 1;
-  uint32_t autonomous : 1;
-  uint32_t test : 1;
-  uint32_t eStop : 1;
-  uint32_t fmsAttached : 1;
-  uint32_t dsAttached : 1;
-  uint32_t control_reserved : 26;
-};
+#include <wpi/hal/DriverStation.h>
+#include <wpi/hal/DriverStationTypes.h>
 
 namespace thunder::driver {
 
 ThunderAutoProject::ThunderAutoProject() noexcept
-    : m_networkTableInstance(nt::NetworkTableInstance::GetDefault()),
+    : m_networkTableInstance(wpi::nt::NetworkTableInstance::GetDefault()),
       m_thunderAutoNetworkTable(m_networkTableInstance.GetTable("ThunderAuto")),
-      m_thunderAutoTimestampsNetworkTable(m_thunderAutoNetworkTable->GetSubTable("Timestamps")),
-      m_fmsInfoNetworkTable(m_networkTableInstance.GetTable("FMSInfo")) {
+      m_thunderAutoTimestampsNetworkTable(m_thunderAutoNetworkTable->GetSubTable("Timestamps")) {
   m_initializeTimestamp = std::chrono::steady_clock::now();
 }
 
@@ -79,9 +70,13 @@ bool ThunderAutoProject::load(const std::filesystem::path& projectPath) noexcept
 
   // Setup Network Tables listener.
 
+  // Getting the project state for the first time subscribes to it. Do that now, otherwise the state would not
+  // be available yet when the first remote update is received.
+  m_thunderAutoNetworkTable->GetValue(getName());
+
   m_ntRemoteUpdateListenerId = m_thunderAutoTimestampsNetworkTable->AddListener(
-      getName(), nt::EventFlags::kValueRemote,
-      [this](nt::NetworkTable* table, std::string_view key, const nt::Event& event) {
+      getName(), wpi::nt::EventFlags::VALUE_REMOTE,
+      [this](wpi::nt::NetworkTable* table, std::string_view key, const wpi::nt::Event& event) {
         remoteUpdateReceived(event);
       });
 
@@ -130,13 +125,16 @@ std::optional<core::ThunderAutoAction> ThunderAutoProject::getAction(
 }
 
 ThunderAutoTrajectory* ThunderAutoProject::getTrajectory(const std::string& trajectoryName) const noexcept {
-  std::lock_guard<std::mutex> lk(m_trajectoriesAndAutoModesMutex);
+  std::lock_guard<std::mutex> lk1(m_projectMutex);
+  std::lock_guard<std::mutex> lk2(m_trajectoriesAndAutoModesMutex);
 
   auto it = m_trajectories.find(trajectoryName);
   if (it == m_trajectories.end())
     return nullptr;
 
-  ThunderAutoTrajectory* thunderAutoTrajectory = new ThunderAutoTrajectory(it->second);
+  const core::Measurement2d fieldSize = m_project->settings().fieldImage.fieldSize();
+
+  ThunderAutoTrajectory* thunderAutoTrajectory = new ThunderAutoTrajectory(it->second, fieldSize);
   return thunderAutoTrajectory;
 }
 
@@ -284,11 +282,11 @@ bool ThunderAutoProject::unregisterRemoteUpdateSubscriber(RemoteUpdateSubscriber
   return m_remoteUpdateSubscribers.erase(subscriberId) > 0;
 }
 
-void ThunderAutoProject::remoteUpdateReceived(const nt::Event& timestampChangedEvent) noexcept {
+void ThunderAutoProject::remoteUpdateReceived(const wpi::nt::Event& timestampChangedEvent) noexcept {
   if (!m_remoteUpdatesEnabled || !isLoaded())
     return;
 
-  const nt::ConnectionInfo* connectionInfo = timestampChangedEvent.GetConnectionInfo();
+  const wpi::nt::ConnectionInfo* connectionInfo = timestampChangedEvent.GetConnectionInfo();
   const std::string remoteIP = connectionInfo ? connectionInfo->remote_ip : "unknown";
 
   auto now = std::chrono::steady_clock::now();
@@ -311,30 +309,29 @@ void ThunderAutoProject::remoteUpdateReceived(const nt::Event& timestampChangedE
   }
 
   {
-    nt::Value controlWordValue = m_fmsInfoNetworkTable->GetValue("FMSControlData");
-    if (!controlWordValue.IsValid() || !controlWordValue.IsInteger()) {
+    // This runs on a NetworkTables thread, so get the latest value instead of the one cached for the robot
+    // loop.
+    HAL_ControlWord controlWord;
+    if (HAL_GetUncachedControlWord(&controlWord) != 0) {
       ThunderLibLogger::Warn(
-          "Remote update for project '{}' from '{}' skipped: Could not get FMS control data", getName(),
+          "Remote update for project '{}' from '{}' skipped: Could not get robot control data", getName(),
           remoteIP);
       return;
     }
 
-    int64_t controlWordInt = controlWordValue.GetInteger();
-
-    HAL_ControlWord* controlWord = reinterpret_cast<HAL_ControlWord*>(&controlWordInt);
-    if (controlWord->fmsAttached) {
+    if (HAL_ControlWord_IsFMSAttached(controlWord)) {
       ThunderLibLogger::Warn("Remote update for project '{}' from '{}' skipped: FMS is connected", getName(),
                              remoteIP);
       return;
     }
-    if (controlWord->enabled) {
+    if (HAL_ControlWord_IsEnabled(controlWord)) {
       ThunderLibLogger::Warn("Remote update for project '{}' from '{}' skipped: robot is enabled", getName(),
                              remoteIP);
       return;
     }
   }
 
-  nt::Value stateValue = m_thunderAutoNetworkTable->GetValue(getName());
+  wpi::nt::Value stateValue = m_thunderAutoNetworkTable->GetValue(getName());
   if (!stateValue.IsValid() || !stateValue.IsRaw()) {
     ThunderLibLogger::Warn(
         "Remote update for project '{}' from '{}' skipped: Could not get project state data", getName(),
@@ -481,9 +478,7 @@ void ThunderAutoProject::callUpdateSubscribers(
 
 std::filesystem::path ThunderAutoProject::getDeployDirectoryPath() noexcept {
   std::filesystem::path deployDirectory;
-#if defined(__FRC_ROBORIO__)
-  deployDirectory = "/home/lvuser/deploy";
-#elif defined(__FRC_SYSTEMCORE__)
+#if defined(__FIRST_SYSTEMCORE__)
   deployDirectory = "/home/systemcore/deploy";
 #else
   deployDirectory = std::filesystem::current_path() / "src" / "main" / "deploy";

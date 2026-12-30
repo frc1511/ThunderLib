@@ -11,20 +11,20 @@ import java.util.function.Consumer;
 
 import com.thunder.lib.auto.ThunderAutoProject;
 import com.thunder.lib.auto.ThunderAutoTrajectory;
-import com.thunder.lib.trajectory.FieldDimensions;
 import com.thunder.lib.trajectory.FieldSymmetry;
+import com.thunder.lib.trajectory.HolonomicDriveController;
 import com.thunder.lib.trajectory.ThunderTrajectoryRunnerProperties;
 import com.thunder.lib.trajectory.ThunderTrajectoryState;
 import com.thunder.lib.types.CanonicalAngle;
 
-import edu.wpi.first.math.controller.HolonomicDriveController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.CommandScheduler;
 
 /**
  * A command that follows a ThunderAuto Trajectory using the specified
@@ -137,15 +137,14 @@ public class ThunderAutoTrajectoryCommand extends Command {
     if (!isValid())
       return;
 
-    m_alliance = DriverStation.getAlliance();
+    m_alliance = MatchState.getAlliance();
 
     if (m_shouldResetPose) {
       Pose2d initialTrajectoryPose = m_trajectory.getInitialState().getPose();
       Pose2d initialPose = flipPoseForAlliance(
           initialTrajectoryPose,
           m_alliance,
-          m_project.getFieldSymmetry(),
-          m_project.getFieldDimensions());
+          m_project.getFieldSymmetry());
 
       m_runnerProperties.getResetPoseConsumer().accept(initialPose);
     }
@@ -216,7 +215,7 @@ public class ThunderAutoTrajectoryCommand extends Command {
   private boolean m_shouldResetPose = true;
 
   private Timer m_timer = new Timer();
-  private Optional<DriverStation.Alliance> m_alliance = Optional.empty();
+  private Optional<Alliance> m_alliance = Optional.empty();
 
   private enum ExecutionState {
     START_ACTION,
@@ -353,10 +352,9 @@ public class ThunderAutoTrajectoryCommand extends Command {
     ThunderTrajectoryState state = m_trajectory.sample(trajectoryTime);
 
     FieldSymmetry fieldSymmetry = m_project.getFieldSymmetry();
-    FieldDimensions fieldDimensions = m_project.getFieldDimensions();
 
     Pose2d currentPose = m_runnerProperties.getPoseSupplier().get();
-    Pose2d targetPose = flipPoseForAlliance(state.getPose(), m_alliance, fieldSymmetry, fieldDimensions);
+    Pose2d targetPose = flipPoseForAlliance(state.getPose(), m_alliance, fieldSymmetry);
     CanonicalAngle heading = flipAngleForAlliance(new CanonicalAngle(state.getHeading()), m_alliance, fieldSymmetry);
 
     double linearVelocityMetersPerSecond = state.getLinearVelocityMetersPerSecond();
@@ -377,14 +375,14 @@ public class ThunderAutoTrajectoryCommand extends Command {
       return;
     }
 
-    ChassisSpeeds velocities = driveController.get().calculate(
+    ChassisVelocities velocities = driveController.get().calculate(
         currentPose,
         new Pose2d(targetPose.getTranslation(), heading.toRotation2d()),
         linearVelocityMetersPerSecond,
         targetPose.getRotation());
 
-    Optional<Consumer<ChassisSpeeds>> speedsConsumer = m_runnerProperties.getSpeedsConsumer();
-    Optional<BiConsumer<ChassisSpeeds, ThunderTrajectoryRunnerProperties.DriveControllerInputData>> speedsWithDiagnosticsConsumer = m_runnerProperties
+    Optional<Consumer<ChassisVelocities>> speedsConsumer = m_runnerProperties.getSpeedsConsumer();
+    Optional<BiConsumer<ChassisVelocities, ThunderTrajectoryRunnerProperties.DriveControllerInputData>> speedsWithDiagnosticsConsumer = m_runnerProperties
         .getSpeedsWithDiagnosticsConsumer();
     if (speedsConsumer.isPresent()) {
       speedsConsumer.get().accept(velocities);
@@ -442,15 +440,15 @@ public class ThunderAutoTrajectoryCommand extends Command {
   }
 
   private void stopRobot() {
-    Optional<Consumer<ChassisSpeeds>> speedsConsumer = m_runnerProperties.getSpeedsConsumer();
-    Optional<BiConsumer<ChassisSpeeds, ThunderTrajectoryRunnerProperties.DriveControllerInputData>> speedsWithDiagnosticsConsumer = m_runnerProperties
+    Optional<Consumer<ChassisVelocities>> speedsConsumer = m_runnerProperties.getSpeedsConsumer();
+    Optional<BiConsumer<ChassisVelocities, ThunderTrajectoryRunnerProperties.DriveControllerInputData>> speedsWithDiagnosticsConsumer = m_runnerProperties
         .getSpeedsWithDiagnosticsConsumer();
     Optional<Runnable> stopRunnable = m_runnerProperties.getStopRunnable();
 
     if (speedsConsumer.isPresent()) {
-      speedsConsumer.get().accept(new ChassisSpeeds(0, 0, 0));
+      speedsConsumer.get().accept(new ChassisVelocities(0, 0, 0));
     } else if (speedsWithDiagnosticsConsumer.isPresent()) {
-      speedsWithDiagnosticsConsumer.get().accept(new ChassisSpeeds(0, 0, 0),
+      speedsWithDiagnosticsConsumer.get().accept(new ChassisVelocities(0, 0, 0),
           new ThunderTrajectoryRunnerProperties.DriveControllerInputData());
     } else if (stopRunnable.isPresent()) {
       stopRunnable.get().run();
@@ -458,9 +456,9 @@ public class ThunderAutoTrajectoryCommand extends Command {
   }
 
   private static CanonicalAngle flipAngleForAlliance(CanonicalAngle originalAngle,
-      Optional<DriverStation.Alliance> alliance,
+      Optional<Alliance> alliance,
       FieldSymmetry fieldSymmetry) {
-    boolean isRed = alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red;
+    boolean isRed = alliance.isPresent() && alliance.get() == Alliance.RED;
     if (!isRed)
       return originalAngle;
 
@@ -476,25 +474,26 @@ public class ThunderAutoTrajectoryCommand extends Command {
   }
 
   private static Pose2d flipPoseForAlliance(Pose2d originalPose,
-      Optional<DriverStation.Alliance> alliance,
-      FieldSymmetry fieldSymmetry,
-      FieldDimensions fieldDimensions) {
-    boolean isRed = alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red;
+      Optional<Alliance> alliance,
+      FieldSymmetry fieldSymmetry) {
+    boolean isRed = alliance.isPresent() && alliance.get() == Alliance.RED;
     if (!isRed)
       return originalPose;
 
     double x = originalPose.getX();
     double y = originalPose.getY();
 
+    // The origin is the center of the field, so each axis is flipped by negating
+    // it.
     switch (fieldSymmetry) {
       case NONE:
         break;
       case ROTATIONAL:
-        x = fieldDimensions.width - x;
-        y = fieldDimensions.length - y;
+        x = -x;
+        y = -y;
         break;
       case REFLECTIONAL:
-        x = fieldDimensions.width - x;
+        x = -x;
         break;
     }
 

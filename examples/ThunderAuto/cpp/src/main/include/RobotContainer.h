@@ -4,8 +4,8 @@
 
 #pragma once
 
-#include <frc2/command/CommandPtr.h>
-#include <frc2/command/button/CommandPS4Controller.h>
+#include <wpi/commands2/CommandPtr.hpp>
+#include <wpi/commands2/button/CommandDualShock4Controller.hpp>
 
 #include "Constants.h"
 #include "subsystems/ExampleSubsystem.h"
@@ -18,10 +18,10 @@ class RobotContainer {
  public:
   RobotContainer();
 
-  frc2::CommandPtr GetAutonomousCommand();
+  wpi::cmd::CommandPtr GetAutonomousCommand();
 
  private:
-  frc2::CommandPS4Controller driverController{OperatorConstants::kDriverControllerPort};
+  wpi::cmd::CommandDualShock4Controller driverController{OperatorConstants::kDriverControllerPort};
 
   ExampleSubsystem exampleSubsystem;
   DriveSubsystem driveSubsystem;

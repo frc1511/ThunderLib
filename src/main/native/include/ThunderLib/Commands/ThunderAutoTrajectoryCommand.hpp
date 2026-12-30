@@ -4,11 +4,11 @@
 #include <ThunderLib/Auto/ThunderAutoProject.hpp>
 #include <ThunderLib/Trajectory/TrajectoryRunnerProperties.hpp>
 #include <ThunderLib/Types/CanonicalAngle.hpp>
-#include <frc2/command/Command.h>
-#include <frc2/command/Commands.h>
-#include <frc2/command/CommandHelper.h>
-#include <frc/DriverStation.h>
-#include <frc/Timer.h>
+#include <wpi/commands2/Command.hpp>
+#include <wpi/commands2/Commands.hpp>
+#include <wpi/commands2/CommandHelper.hpp>
+#include <wpi/driverstation/MatchState.hpp>
+#include <wpi/system/Timer.hpp>
 #include <memory>
 #include <optional>
 #include <list>
@@ -18,7 +18,8 @@ namespace thunder {
 /**
  * A command that follows a ThunderAuto Trajectory using the specified TrajectoryRunnerProperties.
  */
-class ThunderAutoTrajectoryCommand : public frc2::CommandHelper<frc2::Command, ThunderAutoTrajectoryCommand> {
+class ThunderAutoTrajectoryCommand
+    : public wpi::cmd::CommandHelper<wpi::cmd::Command, ThunderAutoTrajectoryCommand> {
  public:
   /**
    * Constructs a ThunderAutoTrajectoryCommand.
@@ -48,10 +49,9 @@ class ThunderAutoTrajectoryCommand : public frc2::CommandHelper<frc2::Command, T
   TrajectoryRunnerProperties m_runnerProperties;
   bool m_shouldResetPose;
 
-  frc::Timer m_timer;
+  wpi::Timer m_timer;
 
-  std::optional<frc::DriverStation::Alliance>
-      m_alliance;  // Checked during initialization, not updated afterward
+  std::optional<wpi::Alliance> m_alliance;  // Checked during initialization, not updated afterward
 
   enum class ExecutionState {
     START_ACTIONS,
@@ -63,12 +63,12 @@ class ThunderAutoTrajectoryCommand : public frc2::CommandHelper<frc2::Command, T
 
   ExecutionState m_executionState = ExecutionState::START_ACTIONS;
 
-  frc2::CommandPtr m_startActionCommand = frc2::cmd::None();
-  frc2::CommandPtr m_endActionCommand = frc2::cmd::None();
+  wpi::cmd::CommandPtr m_startActionCommand = wpi::cmd::None();
+  wpi::cmd::CommandPtr m_endActionCommand = wpi::cmd::None();
 
   struct StopActionCommand {
-    units::second_t stopTime;
-    frc2::CommandPtr command;
+    wpi::units::second_t stopTime;
+    wpi::cmd::CommandPtr command;
   };
 
   std::list<StopActionCommand> m_stopActionCommands;
@@ -76,8 +76,8 @@ class ThunderAutoTrajectoryCommand : public frc2::CommandHelper<frc2::Command, T
   StopIterator m_nextStop = m_stopActionCommands.end();
 
   struct PositionedActionCommand {
-    units::second_t actionTime;
-    frc2::CommandPtr command;
+    wpi::units::second_t actionTime;
+    wpi::cmd::CommandPtr command;
   };
 
   std::list<PositionedActionCommand> m_positionedActionCommands;
@@ -107,13 +107,12 @@ class ThunderAutoTrajectoryCommand : public frc2::CommandHelper<frc2::Command, T
   void stopRobot();
 
   static CanonicalAngle flipAngleForAlliance(CanonicalAngle originalAngle,
-                                             std::optional<frc::DriverStation::Alliance> alliance,
+                                             std::optional<wpi::Alliance> alliance,
                                              FieldSymmetry fieldSymmetry);
 
-  static frc::Pose2d flipPoseForAlliance(const frc::Pose2d& originalPose,
-                                         std::optional<frc::DriverStation::Alliance> alliance,
-                                         FieldSymmetry fieldSymmetry,
-                                         FieldDimensions fieldDimensions);
+  static wpi::math::Pose2d flipPoseForAlliance(const wpi::math::Pose2d& originalPose,
+                                               std::optional<wpi::Alliance> alliance,
+                                               FieldSymmetry fieldSymmetry);
 };
 
 }  // namespace thunder

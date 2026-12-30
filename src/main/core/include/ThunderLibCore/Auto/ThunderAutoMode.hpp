@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ThunderLibCore/Auto/ThunderAutoTrajectorySkeleton.hpp>
-#include <wpi/json.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <map>
 #include <memory>
@@ -44,7 +44,7 @@ struct ThunderAutoModeStepTrajectoryBehavior {
    * 2. This step as a problem (see errorInfo).
    * 3. The trajectory has multiple start/end poses (e.g., a branch step).
    */
-  std::optional<frc::Pose2d> startPose, endPose;
+  std::optional<wpi::math::Pose2d> startPose, endPose;
 
   /**
    * For branch steps only: the indices of the first and last steps that run trajectories, or std::nullopt if
@@ -71,13 +71,13 @@ struct ThunderAutoModeStep {
   int getID() const noexcept { return m_id; }
 
   virtual ThunderAutoModeStepTrajectoryBehavior getTrajectoryBehavior(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept {
     return getTrajectoryBehaviorTree(previousStepEndPose, trajectories).behavior;
   }
 
   virtual ThunderAutoModeStepTrajectoryBehaviorTreeNode getTrajectoryBehaviorTree(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept = 0;
 
  protected:
@@ -117,7 +117,7 @@ struct ThunderAutoModeActionStep final : public ThunderAutoModeStep {
   }
 
   ThunderAutoModeStepTrajectoryBehaviorTreeNode getTrajectoryBehaviorTree(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept override {
     ThunderAutoModeStepTrajectoryBehaviorTreeNode treeNode;
     treeNode.behavior.startPose = treeNode.behavior.endPose = previousStepEndPose;
@@ -148,11 +148,11 @@ struct ThunderAutoModeTrajectoryStep final : public ThunderAutoModeStep {
   }
 
   ThunderAutoModeStepTrajectoryBehavior getTrajectoryBehavior(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept override;
 
   ThunderAutoModeStepTrajectoryBehaviorTreeNode getTrajectoryBehaviorTree(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept override {
     ThunderAutoModeStepTrajectoryBehaviorTreeNode treeNode;
     treeNode.behavior = getTrajectoryBehavior(previousStepEndPose, trajectories);
@@ -190,7 +190,7 @@ struct ThunderAutoModeBoolBranchStep final : public ThunderAutoModeStep {
   }
 
   ThunderAutoModeStepTrajectoryBehaviorTreeNode getTrajectoryBehaviorTree(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept override;
 };
 
@@ -225,7 +225,7 @@ struct ThunderAutoModeSwitchBranchStep final : public ThunderAutoModeStep {
   }
 
   ThunderAutoModeStepTrajectoryBehaviorTreeNode getTrajectoryBehaviorTree(
-      std::optional<frc::Pose2d> previousStepEndPose,
+      std::optional<wpi::math::Pose2d> previousStepEndPose,
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept override;
 };
 
@@ -377,7 +377,7 @@ struct ThunderAutoMode final {
       const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept;
 };
 
-void to_json(wpi::json& json, const ThunderAutoMode& mode);
-void from_json(const wpi::json& json, ThunderAutoMode& mode);
+void to_json(nlohmann::json& json, const ThunderAutoMode& mode);
+void from_json(const nlohmann::json& json, ThunderAutoMode& mode);
 
 }  // namespace thunder::core

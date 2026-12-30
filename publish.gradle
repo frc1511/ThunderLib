@@ -3,9 +3,9 @@ import org.apache.tools.ant.filters.ReplaceTokens
 
 apply plugin: 'maven-publish'
 
-ext.licenseFile = files("$rootDir/LICENSE")
+ext.licenseFile = files("$rootDir/LICENSE", "$rootDir/ThirdPartyNotices.txt")
 
-def vendorJsonFile = "ThunderLib2026.json"
+def vendorJsonFile = "ThunderLib2027.json"
 
 def pubVersion = readThunderLibVersion().full
 println "ThunderLib version: $pubVersion"

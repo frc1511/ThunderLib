@@ -6,29 +6,29 @@
 
 #include <optional>
 
-#include <frc/TimedRobot.h>
-#include <frc2/command/CommandPtr.h>
+#include <wpi/framework/TimedRobot.hpp>
+#include <wpi/commands2/CommandPtr.hpp>
 
 #include "RobotContainer.h"
 
-class Robot : public frc::TimedRobot {
+class Robot : public wpi::TimedRobot {
  public:
   Robot();
   void RobotPeriodic() override;
-  void DisabledInit() override;
+  void DisabledStart() override;
   void DisabledPeriodic() override;
-  void AutonomousInit() override;
+  void AutonomousStart() override;
   void AutonomousPeriodic() override;
-  void TeleopInit() override;
+  void TeleopStart() override;
   void TeleopPeriodic() override;
-  void TestPeriodic() override;
-  void SimulationInit() override;
+  void UtilityPeriodic() override;
+  void SimulationStart() override;
   void SimulationPeriodic() override;
 
  private:
   // Have it empty by default so that if testing teleop it
   // doesn't have undefined behavior and potentially crash.
-  std::optional<frc2::CommandPtr> m_autonomousCommand;
+  std::optional<wpi::cmd::CommandPtr> m_autonomousCommand;
 
   RobotContainer m_container;
 };

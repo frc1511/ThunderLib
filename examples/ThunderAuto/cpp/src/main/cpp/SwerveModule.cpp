@@ -2,8 +2,8 @@
 
 #include <numbers>
 
-#include <frc/geometry/Rotation2d.h>
-#include <frc/RobotBase.h>
+#include <wpi/math/geometry/Rotation2d.hpp>
+#include <wpi/framework/RobotBase.hpp>
 
 SwerveModule::SwerveModule(const int driveMotorChannel,
                            const int turningMotorChannel,
@@ -28,47 +28,49 @@ SwerveModule::SwerveModule(const int driveMotorChannel,
 
   // Limit the PID Controller's input range between -pi and pi and set the input
   // to be continuous.
-  turningPIDController.EnableContinuousInput(-units::radian_t{std::numbers::pi},
-                                             units::radian_t{std::numbers::pi});
+  turningPIDController.EnableContinuousInput(-wpi::units::radian_t{std::numbers::pi},
+                                             wpi::units::radian_t{std::numbers::pi});
 }
 
-frc::SwerveModuleState SwerveModule::GetState() const {
-  return {units::meters_per_second_t{driveEncoder.GetRate()}, units::radian_t{turningEncoder.GetDistance()}};
+wpi::math::SwerveModuleVelocity SwerveModule::GetVelocity() const {
+  return {wpi::units::meters_per_second_t{driveEncoder.GetRate()},
+          wpi::units::radian_t{turningEncoder.GetDistance()}};
 }
 
-frc::SwerveModulePosition SwerveModule::GetPosition() const {
-  return {units::meter_t{driveEncoder.GetDistance()}, units::radian_t{turningEncoder.GetDistance()}};
+wpi::math::SwerveModulePosition SwerveModule::GetPosition() const {
+  return {wpi::units::meter_t{driveEncoder.GetDistance()},
+          wpi::units::radian_t{turningEncoder.GetDistance()}};
 }
 
-void SwerveModule::SetDesiredState(frc::SwerveModuleState& referenceState) {
-  if (frc::RobotBase::IsSimulation()) {
-    SetDesiredStateSim(referenceState);
+void SwerveModule::SetDesiredVelocity(wpi::math::SwerveModuleVelocity desiredVelocity) {
+  if (wpi::RobotBase::IsSimulation()) {
+    SetDesiredVelocitySim(desiredVelocity);
   } else {
-    SetDesiredStateReal(referenceState);
+    SetDesiredVelocityReal(desiredVelocity);
   }
 }
 
-void SwerveModule::SetDesiredStateReal(frc::SwerveModuleState& referenceState) {
-  frc::Rotation2d encoderRotation{units::radian_t{turningEncoder.GetDistance()}};
+void SwerveModule::SetDesiredVelocityReal(wpi::math::SwerveModuleVelocity desiredVelocity) {
+  wpi::math::Rotation2d encoderRotation{wpi::units::radian_t{turningEncoder.GetDistance()}};
 
-  // Optimize the reference state to avoid spinning further than 90 degrees
-  referenceState.Optimize(encoderRotation);
+  // Optimize the desired velocity to avoid spinning further than 90 degrees
+  desiredVelocity = desiredVelocity.Optimize(encoderRotation);
 
-  // Scale speed by cosine of angle error. This scales down movement perpendicular to the desired direction of
-  // travel that can occur when modules change directions. This results in smoother driving.
-  referenceState.CosineScale(encoderRotation);
+  // Scale velocity by cosine of angle error. This scales down movement perpendicular to the desired direction
+  // of travel that can occur when modules change directions. This results in smoother driving.
+  desiredVelocity = desiredVelocity.CosineScale(encoderRotation);
 
   // Calculate the drive output from the drive PID controller.
-  const units::volt_t driveOutput{
-      drivePIDController.Calculate(driveEncoder.GetRate(), referenceState.speed.value())};
+  const wpi::units::volt_t driveOutput{
+      drivePIDController.Calculate(driveEncoder.GetRate(), desiredVelocity.velocity.value())};
 
-  const units::volt_t driveFeedforwardOutput = driveFeedforward.Calculate(referenceState.speed);
+  const wpi::units::volt_t driveFeedforwardOutput = driveFeedforward.Calculate(desiredVelocity.velocity);
 
   // Calculate the turning motor output from the turning PID controller.
-  const units::volt_t turnOutput{turningPIDController.Calculate(units::radian_t{turningEncoder.GetDistance()},
-                                                                referenceState.angle.Radians())};
+  const wpi::units::volt_t turnOutput{turningPIDController.Calculate(
+      wpi::units::radian_t{turningEncoder.GetDistance()}, desiredVelocity.angle.Radians())};
 
-  const units::volt_t turnFeedforwardOutput =
+  const wpi::units::volt_t turnFeedforwardOutput =
       turnFeedforward.Calculate(turningPIDController.GetSetpoint().velocity);
 
   // Set the motor outputs.
@@ -76,19 +78,19 @@ void SwerveModule::SetDesiredStateReal(frc::SwerveModuleState& referenceState) {
   turningMotor.SetVoltage(turnOutput + turnFeedforwardOutput);
 }
 
-void SwerveModule::SetDesiredStateSim(frc::SwerveModuleState& referenceState) {
-  frc::Rotation2d encoderRotation{units::radian_t{turningEncoder.GetDistance()}};
+void SwerveModule::SetDesiredVelocitySim(wpi::math::SwerveModuleVelocity desiredVelocity) {
+  wpi::math::Rotation2d encoderRotation{wpi::units::radian_t{turningEncoder.GetDistance()}};
 
-  // Optimize the reference state to avoid spinning further than 90 degrees
-  referenceState.Optimize(encoderRotation);
+  // Optimize the desired velocity to avoid spinning further than 90 degrees
+  desiredVelocity = desiredVelocity.Optimize(encoderRotation);
 
-  // Scale speed by cosine of angle error. This scales down movement perpendicular to the desired direction of
-  // travel that can occur when modules change directions. This results in smoother driving.
-  referenceState.CosineScale(encoderRotation);
+  // Scale velocity by cosine of angle error. This scales down movement perpendicular to the desired direction
+  // of travel that can occur when modules change directions. This results in smoother driving.
+  desiredVelocity = desiredVelocity.CosineScale(encoderRotation);
 
-  // Simulate setting the speed and angle by directly setting the encoder values.
-  driveEncoderSim.SetRate(referenceState.speed.value());
+  // Simulate setting the velocity and angle by directly setting the encoder values.
+  driveEncoderSim.SetRate(desiredVelocity.velocity.value());
   driveEncoderSim.SetDistance(driveEncoder.GetDistance() +
-                              referenceState.speed.value() * kPeriodicUpdateTime.value());
-  turningEncoderSim.SetDistance(referenceState.angle.Radians().value());
+                              desiredVelocity.velocity.value() * kPeriodicUpdateTime.value());
+  turningEncoderSim.SetDistance(desiredVelocity.angle.Radians().value());
 }

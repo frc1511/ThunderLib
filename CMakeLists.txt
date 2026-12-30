@@ -72,7 +72,7 @@ option(BUILD_SHARED "Build shared libraries" OFF)
 option(BUILD_WITH_ASSERTIONS "Build with assertions" OFF)
 option(DOWNLOAD_WPILIB_BINARIES "Download prebuilt WPILib libraries" OFF)
 set(DOWNLOAD_WPILIB_BINARIES_ARCH "" CACHE STRING "Architecture of WPILib binaries to download")
-set(DOWNLOAD_WPILIB_VERSION "2026.2.1" CACHE STRING "Version of WPILib repo/binaries to download")
+set(DOWNLOAD_WPILIB_VERSION "2027.1-1.1-beta" CACHE STRING "Version of WPILib repo/binaries to download")
 
 ###
 ### Platform
@@ -99,7 +99,7 @@ endif()
 ###
 
 # Language standards
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
@@ -213,7 +213,7 @@ if(DOWNLOAD_WPILIB_BINARIES)
   endfunction()
 
   function(download_extract_lib LIB_NAME)
-    set(LIB_URL "https://frcmaven.wpi.edu/artifactory/release/edu/wpi/first/${LIB_NAME}/${LIB_NAME}-cpp/${DOWNLOAD_WPILIB_VERSION}/${LIB_NAME}-cpp-${DOWNLOAD_WPILIB_VERSION}-${DOWNLOAD_WPILIB_BINARIES_OS}${DOWNLOAD_WPILIB_BINARIES_ARCH}static.zip")
+    set(LIB_URL "https://frcmaven.wpi.edu/artifactory/release/org/wpilib/${LIB_NAME}/${LIB_NAME}-cpp/${DOWNLOAD_WPILIB_VERSION}/${LIB_NAME}-cpp-${DOWNLOAD_WPILIB_VERSION}-${DOWNLOAD_WPILIB_BINARIES_OS}${DOWNLOAD_WPILIB_BINARIES_ARCH}static.zip")
     set(LIB_DEST "${WPILIB_DOWNLOAD_DIR}/${LIB_NAME}")
 
     download_zip(${LIB_NAME} ${LIB_URL} "${LIB_DEST}.zip")
@@ -221,14 +221,15 @@ if(DOWNLOAD_WPILIB_BINARIES)
   endfunction()
 
   function(download_extract_headers LIB_NAME)
-    set(INC_URL "https://frcmaven.wpi.edu/artifactory/release/edu/wpi/first/${LIB_NAME}/${LIB_NAME}-cpp/${DOWNLOAD_WPILIB_VERSION}/${LIB_NAME}-cpp-${DOWNLOAD_WPILIB_VERSION}-headers.zip")
+    set(INC_URL "https://frcmaven.wpi.edu/artifactory/release/org/wpilib/${LIB_NAME}/${LIB_NAME}-cpp/${DOWNLOAD_WPILIB_VERSION}/${LIB_NAME}-cpp-${DOWNLOAD_WPILIB_VERSION}-headers.zip")
     set(INC_DEST "${WPILIB_DOWNLOAD_DIR}/${LIB_NAME}_include")
 
     download_zip(${LIB_NAME} ${INC_URL} "${INC_DEST}.zip")
     extract_zip(${LIB_NAME} "${INC_DEST}.zip" ${INC_DEST})
   endfunction()
 
-  set(WPILIB_MODULES "wpiutil;wpimath;wpinet;ntcore")
+  # Dependents come before their dependencies, for linkers that care about the order of static libraries.
+  set(WPILIB_MODULES "ntcore;wpinet;datalog;wpimath;tunables;telemetry;wpiutil")
   foreach(MODULE ${WPILIB_MODULES})
     set(MODULE_LIB_DIR "${WPILIB_DOWNLOAD_DIR}/${MODULE}/${DOWNLOAD_WPILIB_BINARIES_OS}/${DOWNLOAD_WPILIB_BINARIES_ARCH}/static")
     if(THUNDERLIB_WINDOWS)
@@ -262,19 +263,19 @@ else()
   )
 
   set(BUILD_SHARED_LIBS ${BUILD_SHARED} CACHE BOOL "" FORCE)
-  set(WITH_JAVA OFF CACHE BOOL "" FORCE)
-  set(WITH_DOCS OFF CACHE BOOL "" FORCE)
-  set(WITH_CSCORE OFF CACHE BOOL "" FORCE)
-  set(WITH_NTCORE ON CACHE BOOL "" FORCE)
-  set(WITH_WPICAL OFF CACHE BOOL "" FORCE)
-  set(WITH_WPIMATH ON CACHE BOOL "" FORCE)
-  set(WITH_WPILIB OFF CACHE BOOL "" FORCE)
-  set(WITH_EXAMPLES OFF CACHE BOOL "" FORCE)
-  set(WITH_TESTS OFF CACHE BOOL "" FORCE)
-  set(WITH_GUI OFF CACHE BOOL "" FORCE)
-  set(WITH_SIMULATION_MODULES OFF CACHE BOOL "" FORCE)
-  set(WITH_PROTOBUF OFF CACHE BOOL "" FORCE)
-  set(NO_WERROR ON CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_DOCS OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_CSCORE OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_NTCORE ON CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_WPICAL OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_WPIMATH ON CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_WPILIB OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_TESTS OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_GUI OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_SIMULATION_MODULES OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_BENCHMARK OFF CACHE BOOL "" FORCE)
+  set(WPILIB_WITH_EXECUTABLES OFF CACHE BOOL "" FORCE)
+  set(WPILIB_NO_WERROR ON CACHE BOOL "" FORCE)
 
   FetchContent_MakeAvailable(allwpilib)
 
@@ -293,20 +294,12 @@ file(GLOB_RECURSE SPDLOG_SOURCES ${SPDLOG_CPP_DIR}/*.cpp)
 add_library(spdlog STATIC ${SPDLOG_SOURCES})
 target_include_directories(spdlog PUBLIC ${SPDLOG_INC_DIR})
 target_compile_definitions(spdlog PUBLIC SPDLOG_COMPILED_LIB)
-target_compile_definitions(spdlog PUBLIC SPDLOG_FMT_EXTERNAL)
 target_compile_definitions(spdlog PUBLIC SPDLOG_CLOCK_COARSE)
 target_compile_definitions(spdlog PUBLIC SPDLOG_NO_THREAD_ID)
 target_compile_definitions(spdlog PUBLIC SPDLOG_NO_ATOMIC_LEVELS)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
   target_compile_options(spdlog PRIVATE -fPIC)
-endif()
-
-target_link_libraries(spdlog PUBLIC wpiutil) # has fmtlib
-
-if (DOWNLOAD_WPILIB_BINARIES)
-  target_include_directories(spdlog PUBLIC "${WPILIB_DOWNLOAD_DIR}/wpiutil_include")
-  message(STATUS "spdlog include directory: ${WPILIB_DOWNLOAD_DIR}/wpiutil_include")
 endif()
 
 if(MSVC)
@@ -336,15 +329,14 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC ${THUNDERLIB_DEF_LIST})
 ###
 
 if (BUILD_TESTS)
+  # Same version as the one that comes with WPILib, which the Gradle build uses.
   FetchContent_Declare(
-    googletest
-    GIT_REPOSITORY https://github.com/google/googletest.git
-    GIT_TAG        6910c9d
+    Catch2
+    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+    GIT_TAG        v3.16.0
     GIT_SHALLOW    TRUE
   )
-  # For Windows: Prevent overriding the parent project's compiler/linker settings
-  set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-  FetchContent_MakeAvailable(googletest)
+  FetchContent_MakeAvailable(Catch2)
 
   enable_testing()
 
@@ -364,10 +356,7 @@ if (BUILD_TESTS)
   # Link to ThunderLibCore
   target_link_libraries(${TEST_EXECUTABLE_NAME} ${CMAKE_PROJECT_NAME})
 
-  # Link to Google Test
-  target_link_libraries(${TEST_EXECUTABLE_NAME} GTest::gtest_main GTest::gmock)
-
-  include(GoogleTest)
-  # gtest_discover_tests(${TEST_EXECUTABLE_NAME})
+  # Link to Catch2
+  target_link_libraries(${TEST_EXECUTABLE_NAME} Catch2::Catch2)
 endif()
 

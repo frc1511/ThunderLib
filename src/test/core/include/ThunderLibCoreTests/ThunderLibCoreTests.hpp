@@ -2,8 +2,9 @@
 
 #include <ThunderLibCore/Logger.hpp>
 
-#include <gtest/gtest.h>
-#include <gmock/gmock.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 #include <filesystem>
 

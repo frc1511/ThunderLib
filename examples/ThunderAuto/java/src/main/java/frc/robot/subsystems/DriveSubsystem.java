@@ -4,25 +4,25 @@ package frc.robot.subsystems;
 
 import com.thunder.lib.trajectory.ThunderTrajectoryRunnerProperties;
 
-import edu.wpi.first.math.controller.HolonomicDriveController;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.wpilibj.AnalogGyro;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.simulation.AnalogGyroSim;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import com.thunder.lib.trajectory.HolonomicDriveController;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+import org.wpilib.math.kinematics.SwerveDriveOdometry;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.simulation.OnboardIMUSim;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.telemetry.Telemetry;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.SwerveModule;
 
 import static frc.robot.Constants.*;
@@ -43,8 +43,8 @@ public class DriveSubsystem extends SubsystemBase {
   private final SwerveModule backRight = new SwerveModule(kBRDriveMotorChannel, kBRTurningMotorChannel,
       kBRDriveEncoderChannelA, kBRDriveEncoderChannelB, kBRTurningEncoderChannelA, kBRTurningEncoderChannelB);
 
-  private final AnalogGyro gyro = new AnalogGyro(kGyroChannel);
-  private final AnalogGyroSim gyroSim = new AnalogGyroSim(gyro);
+  private final OnboardIMU gyro = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
+  private double simulatedYaw = 0.0; // radians
 
   private final SwerveDriveKinematics kinematics = new SwerveDriveKinematics(
       frontLeftLocation, frontRightLocation, backLeftLocation, backRightLocation);
@@ -73,11 +73,11 @@ public class DriveSubsystem extends SubsystemBase {
   private ThunderTrajectoryRunnerProperties trajectoryRunnerProperties = new ThunderTrajectoryRunnerProperties(
       this::getCurrentPose,
       this::setCurrentPose,
-      this::setChassisSpeeds,
+      this::setChassisVelocities,
       holonomicDriveController);
 
   public DriveSubsystem() {
-    gyro.reset();
+    gyro.resetYaw();
   }
 
   /**
@@ -104,37 +104,37 @@ public class DriveSubsystem extends SubsystemBase {
    */
   public void drive(
       double xSpeed, double ySpeed, double rot, boolean fieldRelative) {
-    ChassisSpeeds speeds = new ChassisSpeeds(xSpeed, ySpeed, rot);
+    ChassisVelocities velocities = new ChassisVelocities(xSpeed, ySpeed, rot);
 
     if (fieldRelative) {
-      // Invert speeds when controlling from the perspective of red driver station.
+      // The field's +X axis points toward the blue alliance wall, so invert the velocities when
+      // controlling from the perspective of the blue driver station.
       // For testing, keep normal when no auto mode was run yet (pose was never set).
-      if (DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red && wasPoseSet) {
-        speeds.vxMetersPerSecond = -speeds.vxMetersPerSecond;
-        speeds.vyMetersPerSecond = -speeds.vyMetersPerSecond;
+      if (MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.BLUE && wasPoseSet) {
+        velocities.vx = -velocities.vx;
+        velocities.vy = -velocities.vy;
       }
 
-      speeds = ChassisSpeeds.fromFieldRelativeSpeeds(speeds, getCurrentPose().getRotation());
+      velocities = velocities.toRobotRelative(getCurrentPose().getRotation());
     }
 
-    ChassisSpeeds discretizedSpeeds = ChassisSpeeds.discretize(speeds, kPeriodSeconds);
-    setChassisSpeeds(discretizedSpeeds);
+    setChassisVelocities(velocities.discretize(kPeriodSeconds));
   }
 
-  private void setChassisSpeeds(ChassisSpeeds speeds) {
-    // In simulation, update the gyro angle based on the chassis angular speed.
+  private void setChassisVelocities(ChassisVelocities velocities) {
+    // In simulation, update the gyro angle based on the chassis angular velocity.
     if (RobotBase.isSimulation()) {
-      double newAngle = gyro.getAngle() - Math.toDegrees(speeds.omegaRadiansPerSecond) * kPeriodSeconds;
-      gyroSim.setAngle(newAngle);
+      simulatedYaw += velocities.omega * kPeriodSeconds;
+      OnboardIMUSim.setYaw(simulatedYaw);
     }
 
-    SwerveModuleState[] swerveModuleStates = kinematics.toSwerveModuleStates(speeds);
-    SwerveDriveKinematics.desaturateWheelSpeeds(swerveModuleStates, kMaxVelocity);
+    SwerveModuleVelocity[] moduleVelocities = SwerveDriveKinematics.desaturateWheelVelocities(
+        kinematics.toSwerveModuleVelocities(velocities), kMaxVelocity);
 
-    frontLeft.setDesiredState(swerveModuleStates[0]);
-    frontRight.setDesiredState(swerveModuleStates[1]);
-    backLeft.setDesiredState(swerveModuleStates[2]);
-    backRight.setDesiredState(swerveModuleStates[3]);
+    frontLeft.setDesiredVelocity(moduleVelocities[0]);
+    frontRight.setDesiredVelocity(moduleVelocities[1]);
+    backLeft.setDesiredVelocity(moduleVelocities[2]);
+    backRight.setDesiredVelocity(moduleVelocities[3]);
   }
 
   private SwerveModulePosition[] getModulePositions() {
@@ -152,7 +152,7 @@ public class DriveSubsystem extends SubsystemBase {
   }
 
   public Pose2d getCurrentPose() {
-    return odometry.getPoseMeters();
+    return odometry.getPose();
   }
 
   public void setCurrentPose(Pose2d pose) {
@@ -168,8 +168,8 @@ public class DriveSubsystem extends SubsystemBase {
   }
 
   public void sendFeedback() {
-    field.setRobotPose(odometry.getPoseMeters());
-    SmartDashboard.putData("Field", field);
+    field.setRobotPose(odometry.getPose());
+    Telemetry.log("Field", field);
   }
 
   @Override

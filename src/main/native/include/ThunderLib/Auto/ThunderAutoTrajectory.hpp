@@ -33,14 +33,14 @@ class ThunderAutoTrajectory final : public thunder::Trajectory {
    *
    * @return Trajectory state at the given time.
    */
-  TrajectoryState sample(units::second_t time) const noexcept override;
+  TrajectoryState sample(wpi::units::second_t time) const noexcept override;
 
   /**
    * Gets the duration of the trajectory.
    *
    * @return Duration of the trajectory.
    */
-  virtual units::second_t getDuration() const noexcept override;
+  virtual wpi::units::second_t getDuration() const noexcept override;
 
   /**
    * Gets the initial state of the trajectory.
@@ -78,7 +78,7 @@ class ThunderAutoTrajectory final : public thunder::Trajectory {
    *
    * @return Map of stop times to action names.
    */
-  const std::map<units::second_t, std::string>& getStopActions() const noexcept;
+  const std::map<wpi::units::second_t, std::string>& getStopActions() const noexcept;
 
   /**
    * Gets the map of actions to perform at specific times during the trajectory.
@@ -87,7 +87,7 @@ class ThunderAutoTrajectory final : public thunder::Trajectory {
    *
    * @return Map of times to actions.
    */
-  const std::multimap<units::second_t, std::string>& getActions() const noexcept;
+  const std::multimap<wpi::units::second_t, std::string>& getActions() const noexcept;
 
   driver::ThunderAutoTrajectory* getHandle() noexcept;
   const driver::ThunderAutoTrajectory* getHandle() const noexcept;

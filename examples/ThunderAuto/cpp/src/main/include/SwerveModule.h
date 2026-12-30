@@ -4,18 +4,18 @@
 
 #include "Constants.h"
 
-#include <frc/Encoder.h>
-#include <frc/simulation/EncoderSim.h>
-#include <frc/controller/PIDController.h>
-#include <frc/controller/ProfiledPIDController.h>
-#include <frc/controller/SimpleMotorFeedforward.h>
-#include <frc/kinematics/SwerveModulePosition.h>
-#include <frc/kinematics/SwerveModuleState.h>
-#include <frc/motorcontrol/PWMSparkMax.h>
-#include <units/angular_velocity.h>
-#include <units/time.h>
-#include <units/velocity.h>
-#include <units/voltage.h>
+#include <wpi/hardware/rotation/QuadratureEncoder.hpp>
+#include <wpi/simulation/QuadratureEncoderSim.hpp>
+#include <wpi/math/controller/PIDController.hpp>
+#include <wpi/math/controller/ProfiledPIDController.hpp>
+#include <wpi/math/controller/SimpleMotorFeedforward.hpp>
+#include <wpi/math/kinematics/SwerveModulePosition.hpp>
+#include <wpi/math/kinematics/SwerveModuleVelocity.hpp>
+#include <wpi/drivers/motor/PWMSparkMax.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/time.hpp>
+#include <wpi/units/velocity.hpp>
+#include <wpi/units/voltage.hpp>
 
 #include <numbers>
 
@@ -28,31 +28,31 @@ class SwerveModule {
                int turningEncoderChannelA,
                int turningEncoderChannelB);
 
-  frc::SwerveModuleState GetState() const;
-  frc::SwerveModulePosition GetPosition() const;
-  void SetDesiredState(frc::SwerveModuleState& state);
+  wpi::math::SwerveModuleVelocity GetVelocity() const;
+  wpi::math::SwerveModulePosition GetPosition() const;
+  void SetDesiredVelocity(wpi::math::SwerveModuleVelocity velocity);
 
  private:
-  void SetDesiredStateReal(frc::SwerveModuleState& state);
-  void SetDesiredStateSim(frc::SwerveModuleState& state);
+  void SetDesiredVelocityReal(wpi::math::SwerveModuleVelocity velocity);
+  void SetDesiredVelocitySim(wpi::math::SwerveModuleVelocity velocity);
 
  private:
-  frc::PWMSparkMax driveMotor;
-  frc::PWMSparkMax turningMotor;
+  wpi::PWMSparkMax driveMotor;
+  wpi::PWMSparkMax turningMotor;
 
-  frc::Encoder driveEncoder;
-  frc::Encoder turningEncoder;
+  wpi::QuadratureEncoder driveEncoder;
+  wpi::QuadratureEncoder turningEncoder;
 
-  frc::sim::EncoderSim driveEncoderSim{driveEncoder};
-  frc::sim::EncoderSim turningEncoderSim{turningEncoder};
+  wpi::sim::QuadratureEncoderSim driveEncoderSim{driveEncoder};
+  wpi::sim::QuadratureEncoderSim turningEncoderSim{turningEncoder};
 
-  frc::PIDController drivePIDController{1.0, 0, 0};
-  frc::ProfiledPIDController<units::radians> turningPIDController{
+  wpi::math::PIDController drivePIDController{1.0, 0, 0};
+  wpi::math::ProfiledPIDController<wpi::units::radians> turningPIDController{
       1.0,
       0.0,
       0.0,
       {DriveConstants::kModuleMaxTurningVelocity, DriveConstants::kModuleMaxTurningAcceleration}};
 
-  frc::SimpleMotorFeedforward<units::meters> driveFeedforward{1_V, 3_V / 1_mps};
-  frc::SimpleMotorFeedforward<units::radians> turnFeedforward{1_V, 0.5_V / 1_rad_per_s};
+  wpi::math::SimpleMotorFeedforward<wpi::units::meters> driveFeedforward{1_V, 3_V / 1_mps};
+  wpi::math::SimpleMotorFeedforward<wpi::units::radians> turnFeedforward{1_V, 0.5_V / 1_rad_per_s};
 };

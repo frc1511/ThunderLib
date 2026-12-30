@@ -15,8 +15,8 @@ import com.thunder.lib.trajectory.FieldDimensions;
 import com.thunder.lib.trajectory.FieldSymmetry;
 import com.thunder.lib.trajectory.ThunderTrajectoryState;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 public class ThunderAutoProjectTestSuite extends BaseTestSuite {
   public static final double TRAJ_DOUBLE_TOLERANCE = 1e-2;
@@ -35,6 +35,11 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
     assertEquals(8.08, fieldDimensions.length, TRAJ_DOUBLE_TOLERANCE);
     assertEquals(17.55, fieldDimensions.width, TRAJ_DOUBLE_TOLERANCE);
 
+    // The project places the points at (7.8, 6.7), (2.8, 6.7), and (2.8, 4.7)
+    // relative to the corner of the field. ThunderLib converts them to WPILib's
+    // coordinate system, which is relative to the center of the field and rotated
+    // 180 degrees, so (7.8, 6.7) becomes (8.775 - 7.8, 4.04 - 6.7).
+
     String trajectoryName = "MySimpleTrajectory";
     assertTrue(project.hasTrajectory(trajectoryName));
 
@@ -49,15 +54,15 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
 
       assertEquals(0.0, initialState.getTimeSeconds(), TRAJ_DOUBLE_TOLERANCE);
       Pose2d pose = initialState.getPose();
-      assertEquals(7.8, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(6.7, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, pose.getRotation().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
-      ChassisSpeeds chassisSpeeds = initialState.getChassisSpeeds();
-      assertEquals(0.0, chassisSpeeds.vxMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.vyMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.omegaRadiansPerSecond, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.975, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(-2.66, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(180.0, Math.abs(pose.getRotation().getDegrees()), TRAJ_DOUBLE_TOLERANCE);
+      ChassisVelocities chassisSpeeds = initialState.getChassisSpeeds();
+      assertEquals(0.0, chassisSpeeds.vx, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.vy, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.omega, TRAJ_DOUBLE_TOLERANCE);
       assertEquals(0.0, initialState.getLinearVelocityMetersPerSecond(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(180.0, initialState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, initialState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
     }
 
     {
@@ -65,15 +70,15 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
 
       assertEquals(5.5, finalState.getTimeSeconds(), TRAJ_DOUBLE_TOLERANCE);
       Pose2d pose = finalState.getPose();
-      assertEquals(2.8, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(4.7, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(180.0, pose.getRotation().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
-      ChassisSpeeds chassisSpeeds = finalState.getChassisSpeeds();
-      assertEquals(0.0, chassisSpeeds.vxMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.vyMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.omegaRadiansPerSecond, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(5.975, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(-0.66, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, pose.getRotation().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
+      ChassisVelocities chassisSpeeds = finalState.getChassisSpeeds();
+      assertEquals(0.0, chassisSpeeds.vx, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.vy, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.omega, TRAJ_DOUBLE_TOLERANCE);
       assertEquals(0.0, finalState.getLinearVelocityMetersPerSecond(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(-90.0, finalState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(90.0, finalState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
     }
 
     // Stop point
@@ -82,15 +87,15 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
 
       assertEquals(3.5, stopState.getTimeSeconds(), TRAJ_DOUBLE_TOLERANCE);
       Pose2d pose = stopState.getPose();
-      assertEquals(2.8, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(6.7, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(180.0, pose.getRotation().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
-      ChassisSpeeds chassisSpeeds = stopState.getChassisSpeeds();
-      assertEquals(0.0, chassisSpeeds.vxMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.vyMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.omegaRadiansPerSecond, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(5.975, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(-2.66, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, pose.getRotation().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
+      ChassisVelocities chassisSpeeds = stopState.getChassisSpeeds();
+      assertEquals(0.0, chassisSpeeds.vx, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.vy, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.omega, TRAJ_DOUBLE_TOLERANCE);
       assertEquals(0.0, stopState.getLinearVelocityMetersPerSecond(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(-90.0, stopState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(90.0, stopState.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
 
       ArrayList<Double> stopTimes = trajectory.getStopTimes();
       assertEquals(1, stopTimes.size());
@@ -134,15 +139,15 @@ public class ThunderAutoProjectTestSuite extends BaseTestSuite {
 
       assertEquals(1.75, state.getTimeSeconds(), TRAJ_DOUBLE_TOLERANCE);
       Pose2d pose = state.getPose();
-      assertEquals(7.8 - 2.5, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(6.7, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.975 + 2.5, pose.getX(), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(-2.66, pose.getY(), TRAJ_DOUBLE_TOLERANCE);
       assertEquals(90.0, Math.abs(pose.getRotation().getDegrees()), 0.5);
-      ChassisSpeeds chassisSpeeds = state.getChassisSpeeds();
-      assertEquals(-2.0, chassisSpeeds.vxMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(0.0, chassisSpeeds.vyMetersPerSecond, TRAJ_DOUBLE_TOLERANCE);
-      assertTrue(Math.abs(chassisSpeeds.omegaRadiansPerSecond) > 0.0);
+      ChassisVelocities chassisSpeeds = state.getChassisSpeeds();
+      assertEquals(2.0, chassisSpeeds.vx, TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, chassisSpeeds.vy, TRAJ_DOUBLE_TOLERANCE);
+      assertTrue(Math.abs(chassisSpeeds.omega) > 0.0);
       assertEquals(2.0, state.getLinearVelocityMetersPerSecond(), TRAJ_DOUBLE_TOLERANCE);
-      assertEquals(180.0, Math.abs(state.getHeading().getDegrees()), TRAJ_DOUBLE_TOLERANCE);
+      assertEquals(0.0, state.getHeading().getDegrees(), TRAJ_DOUBLE_TOLERANCE);
     }
   }
 }

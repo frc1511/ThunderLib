@@ -3,26 +3,26 @@
 #include <ThunderLibCore/Logger.hpp>
 #include <ThunderLibCore/Error.hpp>
 
-#include <fmt/ranges.h>
+#include <spdlog/fmt/ranges.h>
 #include <fstream>
 #include <queue>
 #include <numeric>
 
 namespace thunder::core {
 
-static void from_json(const wpi::json& json, ThunderAutoProjectVersion& version) {
+static void from_json(const nlohmann::json& json, ThunderAutoProjectVersion& version) {
   json.at("major").get_to(version.major);
   json.at("minor").get_to(version.minor);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoProjectVersion& version) noexcept {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoProjectVersion& version) noexcept {
+  json = nlohmann::json{
       {"major", version.major},
       {"minor", version.minor},
   };
 }
 
-static void from_json(const wpi::json& json, ThunderAutoActionType& type) {
+static void from_json(const nlohmann::json& json, ThunderAutoActionType& type) {
   std::string str = json.get<std::string>();
 
   using enum ThunderAutoActionType;
@@ -40,7 +40,7 @@ static void from_json(const wpi::json& json, ThunderAutoActionType& type) {
   throw RuntimeError::Construct("Invalid action type: '{}'", str);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoActionType& type) noexcept {
+static void to_json(nlohmann::json& json, const ThunderAutoActionType& type) noexcept {
   switch (type) {
     using enum ThunderAutoActionType;
     case COMMAND:
@@ -57,7 +57,7 @@ static void to_json(wpi::json& json, const ThunderAutoActionType& type) noexcept
   }
 }
 
-static void from_json(const wpi::json& json, ThunderAutoAction& action) {
+static void from_json(const nlohmann::json& json, ThunderAutoAction& action) {
   ThunderAutoActionType type;
   json.at("type").get_to(type);
   action.setType(type);
@@ -77,7 +77,7 @@ static void from_json(const wpi::json& json, ThunderAutoAction& action) {
   }
 }
 
-static void to_json(wpi::json& json, const ThunderAutoAction& action) noexcept {
+static void to_json(nlohmann::json& json, const ThunderAutoAction& action) noexcept {
   json["type"] = action.type();
 
   switch (action.type()) {
@@ -260,14 +260,14 @@ ThunderAutoProjectSettings::ThunderAutoProjectSettings() noexcept
       autoCSVExport(false) {}
 
 ThunderAutoProjectSettings::ThunderAutoProjectSettings(const std::filesystem::path& path,
-                                                       const wpi::json& json,
+                                                       const nlohmann::json& json,
                                                        const ThunderAutoProjectVersion& version)
     : ThunderAutoProjectSettings() {
   fromJson(path, json, version);
 }
 
 void ThunderAutoProjectSettings::fromJson(const std::filesystem::path& path,
-                                          const wpi::json& json,
+                                          const nlohmann::json& json,
                                           const ThunderAutoProjectVersion& version) {
   if (path.empty()) {
     throw InvalidArgumentError::Construct("Project path cannot be empty");
@@ -298,7 +298,7 @@ void ThunderAutoProjectSettings::setProjectPath(const std::filesystem::path& pat
   name = path.stem().string();
 }
 
-void ThunderAutoProjectSettings::fromJsonPre2026Version(const wpi::json& json) {
+void ThunderAutoProjectSettings::fromJsonPre2026Version(const nlohmann::json& json) {
   fieldImage.fromJson(json.at("field"), directory);
 
   json.at("drive_ctrl").get_to(driveController);
@@ -306,8 +306,8 @@ void ThunderAutoProjectSettings::fromJsonPre2026Version(const wpi::json& json) {
   double robotLength, robotWidth;
   json.at("robot_length").get_to(robotLength);
   json.at("robot_width").get_to(robotWidth);
-  robotSize.length = units::meter_t(robotLength);
-  robotSize.width = units::meter_t(robotWidth);
+  robotSize.length = wpi::units::meter_t(robotLength);
+  robotSize.width = wpi::units::meter_t(robotWidth);
 
   autoSave = json.value("auto_save", false);
   autoCSVExport = json.value("auto_export", false);
@@ -315,7 +315,7 @@ void ThunderAutoProjectSettings::fromJsonPre2026Version(const wpi::json& json) {
   csvExportProps = ThunderAutoCSVExportProperties::LegacyDefault();
 }
 
-void ThunderAutoProjectSettings::fromJsonCurrentVersion(const wpi::json& json) {
+void ThunderAutoProjectSettings::fromJsonCurrentVersion(const nlohmann::json& json) {
   fieldImage.fromJson(json.at("field"), directory);
 
   json.at("drive_controller").get_to(driveController);
@@ -323,12 +323,12 @@ void ThunderAutoProjectSettings::fromJsonCurrentVersion(const wpi::json& json) {
   double robotLength, robotWidth;
   json.at("robot_length").get_to(robotLength);
   json.at("robot_width").get_to(robotWidth);
-  robotSize.length = units::meter_t(robotLength);
-  robotSize.width = units::meter_t(robotWidth);
+  robotSize.length = wpi::units::meter_t(robotLength);
+  robotSize.width = wpi::units::meter_t(robotWidth);
   if (json.contains("robot_corner_radius")) {
     double cornerRadius;
     json.at("robot_corner_radius").get_to(cornerRadius);
-    robotCornerRadius = units::meter_t(cornerRadius);
+    robotCornerRadius = wpi::units::meter_t(cornerRadius);
   }
 
   autoSave = json.value("auto_save", false);
@@ -337,8 +337,8 @@ void ThunderAutoProjectSettings::fromJsonCurrentVersion(const wpi::json& json) {
   json.at("csv_export_props").get_to(csvExportProps);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoProjectSettings& settings) noexcept {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoProjectSettings& settings) noexcept {
+  json = nlohmann::json{
       {"drive_controller", static_cast<size_t>(settings.driveController)},
       {"robot_length", settings.robotSize.length.value()},
       {"robot_width", settings.robotSize.width.value()},
@@ -358,7 +358,7 @@ static void to_json(wpi::json& json, const ThunderAutoProjectSettings& settings)
   settings.fieldImage.toJson(settings.directory, json["field"]);
 }
 
-ThunderAutoProjectState::ThunderAutoProjectState(const wpi::json& json,
+ThunderAutoProjectState::ThunderAutoProjectState(const nlohmann::json& json,
                                                  const ThunderAutoProjectVersion& version)
     : ThunderAutoProjectState() {
   fromJson(json, version);
@@ -388,7 +388,7 @@ ThunderAutoProjectState& ThunderAutoProjectState::operator=(const ThunderAutoPro
   return *this;
 }
 
-void ThunderAutoProjectState::fromJson(const wpi::json& json, const ThunderAutoProjectVersion& version) {
+void ThunderAutoProjectState::fromJson(const nlohmann::json& json, const ThunderAutoProjectVersion& version) {
   if (version.major < 2026) {
     // Maintain compatibility with older versions (update state to new format).
     fromJsonPre2026Version(json);
@@ -400,7 +400,7 @@ void ThunderAutoProjectState::fromJson(const wpi::json& json, const ThunderAutoP
   fromJsonCurrentVersion(json);
 }
 
-void ThunderAutoProjectState::fromJsonPre2026Version(const wpi::json& json) {
+void ThunderAutoProjectState::fromJsonPre2026Version(const nlohmann::json& json) {
   json.at("actions").get_to(m_actionsOrder);
 
   m_actions.clear();
@@ -418,9 +418,9 @@ void ThunderAutoProjectState::fromJsonPre2026Version(const wpi::json& json) {
 
   // Convert the trajectories to the new format.
   {
-    const wpi::json& trajectoriesJson = json.at("paths");
+    const nlohmann::json& trajectoriesJson = json.at("paths");
 
-    for (const std::pair<std::string, wpi::json> namedTrajectoryJson : trajectoriesJson) {
+    for (const std::pair<std::string, nlohmann::json> namedTrajectoryJson : trajectoriesJson) {
       const auto& [name, trajectoryJson] = namedTrajectoryJson;
       ThunderAutoTrajectorySkeleton trajectory;
       trajectory.fromJsonPre2026(trajectoryJson, m_actionsOrder, waypointLinksVec);
@@ -433,7 +433,7 @@ void ThunderAutoProjectState::fromJsonPre2026Version(const wpi::json& json) {
   editorState = ThunderAutoEditorState{};
 }
 
-void ThunderAutoProjectState::fromJsonCurrentVersion(const wpi::json& json) {
+void ThunderAutoProjectState::fromJsonCurrentVersion(const nlohmann::json& json) {
   json.at("trajectories").get_to(trajectories);
   json.at("auto_modes").get_to(autoModes);
 
@@ -1770,8 +1770,8 @@ void ThunderAutoProjectState::autoModeDuplicate(const std::string& oldAutoModeNa
   autoModeSelect(newAutoModeName);
 }
 
-static void to_json(wpi::json& json, const ThunderAutoProjectState& state) noexcept {
-  json = wpi::json{
+static void to_json(nlohmann::json& json, const ThunderAutoProjectState& state) noexcept {
+  json = nlohmann::json{
       {"trajectories", state.trajectories},
       {"auto_modes", state.autoModes},
       {"actions_order", state.actionsOrder},
@@ -1788,7 +1788,7 @@ ThunderAutoProject::ThunderAutoProject(const ThunderAutoProjectSettings& setting
 
 ThunderAutoProject::ThunderAutoProject(const std::filesystem::path& path,
                                        const ThunderAutoProjectVersion& version,
-                                       const wpi::json& json)
+                                       const nlohmann::json& json)
     : m_settings(path, json.at("settings"), version), m_state(json.at("state"), version) {}
 
 void ThunderAutoProject::save() const {
@@ -1808,7 +1808,7 @@ std::unique_ptr<ThunderAutoProject> LoadThunderAutoProject(const std::filesystem
   bool invalidContents = false;
 
   try {
-    wpi::json json;
+    nlohmann::json json;
     file >> json;
 
     ThunderAutoProjectVersion version;
@@ -1833,7 +1833,7 @@ std::unique_ptr<ThunderAutoProject> LoadThunderAutoProject(const std::filesystem
 
     project = std::make_unique<ThunderAutoProject>(path, version, json);
 
-  } catch (const wpi::json::exception& e) {
+  } catch (const nlohmann::json::exception& e) {
     ThunderLibCoreLogger::Error("LoadThunderAutoProject: JSON parsing error: {}", e.what());
     invalidContents = true;
 
@@ -1862,7 +1862,7 @@ void SaveThunderAutoProject(const ThunderAutoProjectSettings& settings,
   try {
     ofs.open(settings.projectPath, std::ios::out | std::ios::trunc);
 
-    wpi::json json = wpi::json{
+    nlohmann::json json = nlohmann::json{
         {"version", CurrentThunderAutoProjectVersion()},
         {"settings", settings},
         {"state", state},
@@ -2088,8 +2088,8 @@ static size_t DeserializeTrajectoryPoint(DataInputStream& stream,
     sum += stream >> xValue;
     sum += stream >> yValue;
 
-    units::meter_t x{xValue};
-    units::meter_t y{yValue};
+    wpi::units::meter_t x{xValue};
+    wpi::units::meter_t y{yValue};
     Point2d position{x, y};
 
     point.setPosition(position);
@@ -2099,8 +2099,8 @@ static size_t DeserializeTrajectoryPoint(DataInputStream& stream,
   sum += stream >> incomingHeadingValue;
   sum += stream >> outgoingHeadingValue;
 
-  CanonicalAngle incomingAngle(units::radian_t{incomingHeadingValue});
-  CanonicalAngle outgoingAngle(units::radian_t{outgoingHeadingValue});
+  CanonicalAngle incomingAngle(wpi::units::radian_t{incomingHeadingValue});
+  CanonicalAngle outgoingAngle(wpi::units::radian_t{outgoingHeadingValue});
   ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings(incomingAngle, outgoingAngle);
 
   {
@@ -2121,14 +2121,14 @@ static size_t DeserializeTrajectoryPoint(DataInputStream& stream,
     double maxVelocityOverrideValue;
     sum += stream >> maxVelocityOverrideValue;
 
-    units::meters_per_second_t maxVelocityOverride{maxVelocityOverrideValue};
+    wpi::units::meters_per_second_t maxVelocityOverride{maxVelocityOverrideValue};
     point.setMaxVelocityOverride(maxVelocityOverride);
 
     if (maxVelocityOverrideValue == 0.0) {
       double stopRotationValue;
       sum += stream >> stopRotationValue;
 
-      units::radian_t stopRotation{stopRotationValue};
+      wpi::units::radian_t stopRotation{stopRotationValue};
       point.setStopRotation(CanonicalAngle(stopRotation));
 
       std::string stopActionName;
@@ -2184,7 +2184,7 @@ static size_t DeserializeTrajectoryRotation(DataInputStream& stream,
 
   double angleValue;
   sum += stream >> angleValue;
-  rotation.angle = CanonicalAngle(units::radian_t{angleValue});
+  rotation.angle = CanonicalAngle(wpi::units::radian_t{angleValue});
 
   return sum;
 }
@@ -2321,11 +2321,11 @@ static size_t DeserializeTrajectory(DataInputStream& stream,
   {
     double startRotationValue;
     sum += stream >> startRotationValue;
-    skeleton.setStartRotation(CanonicalAngle(units::radian_t{startRotationValue}));
+    skeleton.setStartRotation(CanonicalAngle(wpi::units::radian_t{startRotationValue}));
 
     double endRotationValue;
     sum += stream >> endRotationValue;
-    skeleton.setEndRotation(CanonicalAngle(units::radian_t{endRotationValue}));
+    skeleton.setEndRotation(CanonicalAngle(wpi::units::radian_t{endRotationValue}));
   }
 
   {
@@ -2333,23 +2333,24 @@ static size_t DeserializeTrajectory(DataInputStream& stream,
 
     double maxLinearVelocityValue;
     sum += stream >> maxLinearVelocityValue;
-    settings.maxLinearVelocity = units::meters_per_second_t{maxLinearVelocityValue};
+    settings.maxLinearVelocity = wpi::units::meters_per_second_t{maxLinearVelocityValue};
 
     double maxLinearAccelerationValue;
     sum += stream >> maxLinearAccelerationValue;
-    settings.maxLinearAcceleration = units::meters_per_second_squared_t{maxLinearAccelerationValue};
+    settings.maxLinearAcceleration = wpi::units::meters_per_second_squared_t{maxLinearAccelerationValue};
 
     double maxCentripetalAccelerationValue;
     sum += stream >> maxCentripetalAccelerationValue;
-    settings.maxCentripetalAcceleration = units::meters_per_second_squared_t{maxCentripetalAccelerationValue};
+    settings.maxCentripetalAcceleration =
+        wpi::units::meters_per_second_squared_t{maxCentripetalAccelerationValue};
 
     double maxAngularVelocityValue;
     sum += stream >> maxAngularVelocityValue;
-    settings.maxAngularVelocity = units::radians_per_second_t{maxAngularVelocityValue};
+    settings.maxAngularVelocity = wpi::units::radians_per_second_t{maxAngularVelocityValue};
 
     double maxAngularAccelerationValue;
     sum += stream >> maxAngularAccelerationValue;
-    settings.maxAngularAcceleration = units::radians_per_second_squared_t{maxAngularAccelerationValue};
+    settings.maxAngularAcceleration = wpi::units::radians_per_second_squared_t{maxAngularAccelerationValue};
 
     skeleton.setSettings(settings);
   }

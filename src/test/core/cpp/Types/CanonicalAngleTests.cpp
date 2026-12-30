@@ -1,121 +1,122 @@
-#include <gtest/gtest.h>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <ThunderLibCore/Types.hpp>
 #include <numbers>
 
 using namespace thunder::core;
+using Catch::Matchers::WithinULP;
 
-TEST(CanonicalAngleTests, DefaultConstructor) {
+TEST_CASE("CanonicalAngleTests.DefaultConstructor", "[CanonicalAngleTests]") {
   CanonicalAngle angle;
-  EXPECT_DOUBLE_EQ(angle.radians().value(), 0.0);
+  CHECK_THAT(angle.radians().value(), WithinULP(0.0, 4));
 }
 
-TEST(CanonicalAngleTests, ConstructorFromRotation2d) {
-  frc::Rotation2d rotation(1.0_rad);
+TEST_CASE("CanonicalAngleTests.ConstructorFromRotation2d", "[CanonicalAngleTests]") {
+  wpi::math::Rotation2d rotation(1.0_rad);
   CanonicalAngle angle(rotation);
-  EXPECT_DOUBLE_EQ(angle.radians().value(), 1.0);
+  CHECK_THAT(angle.radians().value(), WithinULP(1.0, 4));
 }
 
-TEST(CanonicalAngleTests, ConstructorFromAngle) {
+TEST_CASE("CanonicalAngleTests.ConstructorFromAngle", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
-  EXPECT_DOUBLE_EQ(angle.radians().value(), 1.0);
+  CHECK_THAT(angle.radians().value(), WithinULP(1.0, 4));
 }
 
-TEST(CanonicalAngleTests, ConstructorFromComponents) {
-  double angleRad = units::radian_t(30_deg).value();
+TEST_CASE("CanonicalAngleTests.ConstructorFromComponents", "[CanonicalAngleTests]") {
+  double angleRad = wpi::units::radian_t(30_deg).value();
   CanonicalAngle angle(gcem::cos(angleRad), gcem::sin(angleRad));
-  EXPECT_DOUBLE_EQ(angle.radians().value(), angleRad);
+  CHECK_THAT(angle.radians().value(), WithinULP(angleRad, 4));
 }
 
-TEST(CanonicalAngleTests, CosSinTanMethods) {
+TEST_CASE("CanonicalAngleTests.CosSinTanMethods", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
-  EXPECT_DOUBLE_EQ(angle.cos(), gcem::cos(1.0));
-  EXPECT_DOUBLE_EQ(angle.sin(), gcem::sin(1.0));
-  EXPECT_DOUBLE_EQ(angle.tan(), gcem::tan(1.0));
+  CHECK_THAT(angle.cos(), WithinULP(gcem::cos(1.0), 4));
+  CHECK_THAT(angle.sin(), WithinULP(gcem::sin(1.0), 4));
+  CHECK_THAT(angle.tan(), WithinULP(gcem::tan(1.0), 4));
 }
 
-TEST(CanonicalAngleTests, RadiansDegreesConversion) {
+TEST_CASE("CanonicalAngleTests.RadiansDegreesConversion", "[CanonicalAngleTests]") {
   double angleRad = 1.0;
-  double angleDeg = units::degree_t(1.0_rad).value();
+  double angleDeg = wpi::units::degree_t(1.0_rad).value();
   CanonicalAngle angle(1.0_rad);
-  EXPECT_DOUBLE_EQ(angle.radians().value(), angleRad);
-  EXPECT_DOUBLE_EQ(angle.degrees().value(), angleDeg);
+  CHECK_THAT(angle.radians().value(), WithinULP(angleRad, 4));
+  CHECK_THAT(angle.degrees().value(), WithinULP(angleDeg, 4));
 }
 
-TEST(CanonicalAngleTests, ImplicitConversionToRotation2d) {
+TEST_CASE("CanonicalAngleTests.ImplicitConversionToRotation2d", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
-  frc::Rotation2d rotation = angle;
-  EXPECT_DOUBLE_EQ(rotation.Radians().value(), 1.0);
+  wpi::math::Rotation2d rotation = angle;
+  CHECK_THAT(rotation.Radians().value(), WithinULP(1.0, 4));
 }
 
-TEST(CanonicalAngleTests, ImplicitConversionToAngleUnit) {
+TEST_CASE("CanonicalAngleTests.ImplicitConversionToAngleUnit", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
-  units::radian_t radian = angle;
-  EXPECT_DOUBLE_EQ(radian.value(), 1.0);
+  wpi::units::radian_t radian = angle;
+  CHECK_THAT(radian.value(), WithinULP(1.0, 4));
 }
 
-TEST(CanonicalAngleTests, Equalit) {
+TEST_CASE("CanonicalAngleTests.Equalit", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(1.0_rad);
   CanonicalAngle angle2(1.0_rad);
   CanonicalAngle angle3(2.0_rad);
 
-  EXPECT_TRUE(angle1 == angle2);
-  EXPECT_FALSE(angle1 == angle3);
-  EXPECT_FALSE(angle1 != angle2);
-  EXPECT_TRUE(angle1 != angle3);
+  CHECK(angle1 == angle2);
+  CHECK_FALSE(angle1 == angle3);
+  CHECK_FALSE(angle1 != angle2);
+  CHECK(angle1 != angle3);
 }
 
-TEST(CanonicalAngleTests, Negation) {
+TEST_CASE("CanonicalAngleTests.Negation", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
   CanonicalAngle negated = -angle;
-  EXPECT_DOUBLE_EQ(negated.radians().value(), -1.0);
+  CHECK_THAT(negated.radians().value(), WithinULP(-1.0, 4));
 }
 
-TEST(CanonicalAngleTests, Addition) {
+TEST_CASE("CanonicalAngleTests.Addition", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(1.0_rad);
   CanonicalAngle angle2(0.5_rad);
   CanonicalAngle sum = angle1 + angle2;
-  EXPECT_DOUBLE_EQ(sum.radians().value(), (1.0 + 0.5));
+  CHECK_THAT(sum.radians().value(), WithinULP((1.0 + 0.5), 4));
 }
 
-TEST(CanonicalAngleTests, AdditionWrap) {
+TEST_CASE("CanonicalAngleTests.AdditionWrap", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(90_deg);
   CanonicalAngle angle2(180_deg);
   CanonicalAngle sum = angle1 + angle2;
-  EXPECT_DOUBLE_EQ(sum.degrees().value(), -90.0);
+  CHECK_THAT(sum.degrees().value(), WithinULP(-90.0, 4));
 }
 
-TEST(CanonicalAngleTests, Subtraction) {
+TEST_CASE("CanonicalAngleTests.Subtraction", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(1.0_rad);
   CanonicalAngle angle2(0.5_rad);
   CanonicalAngle difference = angle1 - angle2;
-  EXPECT_DOUBLE_EQ(difference.radians().value(), (1.0 - 0.5));
+  CHECK_THAT(difference.radians().value(), WithinULP((1.0 - 0.5), 4));
 }
 
-TEST(CanonicalAngleTests, SubtractionWrap) {
+TEST_CASE("CanonicalAngleTests.SubtractionWrap", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(45_deg);
   CanonicalAngle angle2(-45_deg);
   CanonicalAngle difference = angle1 - angle2;
-  EXPECT_DOUBLE_EQ(difference.degrees().value(), 90.0);
+  CHECK_THAT(difference.degrees().value(), WithinULP(90.0, 4));
 }
 
-TEST(CanonicalAngleTests, RotateBy) {
+TEST_CASE("CanonicalAngleTests.RotateBy", "[CanonicalAngleTests]") {
   CanonicalAngle angle1(1.0_rad);
   CanonicalAngle angle2(0.5_rad);
   CanonicalAngle rotated = angle1.rotateBy(angle2);
-  EXPECT_DOUBLE_EQ(rotated.radians().value(), (1.0 + 0.5));
+  CHECK_THAT(rotated.radians().value(), WithinULP((1.0 + 0.5), 4));
 }
 
-TEST(CanonicalAngleTests, SupplementaryAngle) {
+TEST_CASE("CanonicalAngleTests.SupplementaryAngle", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
   CanonicalAngle supplementary = angle.supplementary();
-  EXPECT_DOUBLE_EQ(supplementary.radians().value(), 1.0 - std::numbers::pi);
+  CHECK_THAT(supplementary.radians().value(), WithinULP(1.0 - std::numbers::pi, 4));
 }
 
-TEST(CanonicalAngleTests, IsSupplementaryTo) {
+TEST_CASE("CanonicalAngleTests.IsSupplementaryTo", "[CanonicalAngleTests]") {
   CanonicalAngle angle(1.0_rad);
   CanonicalAngle supplementary = angle.supplementary();
-  EXPECT_TRUE(angle.isSupplementaryTo(supplementary));
-  EXPECT_FALSE(angle.isSupplementaryTo(CanonicalAngle(2.0_rad)));
+  CHECK(angle.isSupplementaryTo(supplementary));
+  CHECK_FALSE(angle.isSupplementaryTo(CanonicalAngle(2.0_rad)));
 }
-

@@ -2,13 +2,13 @@
 
 #include <ThunderLibCore/Auto/ThunderAutoTrajectorySkeleton.hpp>
 #include <ThunderLibCore/Types.hpp>
-#include <frc/kinematics/ChassisSpeeds.h>
-#include <units/time.h>
-#include <units/length.h>
-#include <units/velocity.h>
-#include <units/angular_velocity.h>
-#include <units/curvature.h>
-#include <wpi/json.h>
+#include <wpi/math/kinematics/ChassisVelocities.hpp>
+#include <wpi/units/time.hpp>
+#include <wpi/units/length.hpp>
+#include <wpi/units/velocity.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/curvature.hpp>
+#include <nlohmann/json.hpp>
 #include <vector>
 #include <memory>
 #include <cstddef>
@@ -18,30 +18,31 @@
 namespace thunder::core {
 
 struct ThunderAutoOutputTrajectoryPoint {
-  units::second_t time;
+  wpi::units::second_t time;
   Point2d position;
-  units::meters_per_second_t linearVelocity;
-  frc::ChassisSpeeds chassisSpeeds;
+  wpi::units::meters_per_second_t linearVelocity;
+  wpi::math::ChassisVelocities chassisSpeeds;
   CanonicalAngle heading;
   CanonicalAngle rotation;
-  units::radians_per_second_t angularVelocity;
+  wpi::units::radians_per_second_t angularVelocity;
 
   std::vector<std::string> actions;
 
-  units::meter_t distance;
-  units::curvature_t curvature{0.0};
-  units::meters_per_second_squared_t centripetalAcceleration;
+  wpi::units::meter_t distance;
+  wpi::units::curvature_t curvature{0.0};
+  wpi::units::meters_per_second_squared_t centripetalAcceleration;
 };
 
 struct ThunderAutoOutputTrajectorySegment {
   struct SampledPoint {
-    units::meter_t distance;
+    wpi::units::meter_t distance;
     Point2d position;
-    units::curvature_t curvature{0.0};
+    wpi::units::curvature_t curvature{0.0};
 
     SampledPoint() = default;
-    SampledPoint(units::meter_t dist, const Point2d& pos) : distance(dist), position(pos), curvature(0.0) {}
-    SampledPoint(units::meter_t dist, const Point2d& pos, units::curvature_t curv)
+    SampledPoint(wpi::units::meter_t dist, const Point2d& pos)
+        : distance(dist), position(pos), curvature(0.0) {}
+    SampledPoint(wpi::units::meter_t dist, const Point2d& pos, wpi::units::curvature_t curv)
         : distance(dist), position(pos), curvature(curv) {}
   };
 
@@ -51,7 +52,7 @@ struct ThunderAutoOutputTrajectorySegment {
    */
   std::vector<SampledPoint> sampledPoints;
 
-  units::meter_t length;
+  wpi::units::meter_t length;
 
   /**
    * Indices in the output trajectory points vector defining the bounds of this segment (inclusive).
@@ -63,18 +64,18 @@ struct ThunderAutoOutputTrajectorySegment {
 
 struct ThunderAutoOutputTrajectory {
   // Timestamp when the trajectory was built.
-  units::second_t buildTimestamp;
+  wpi::units::second_t buildTimestamp;
 
-  units::meter_t totalDistance;
-  units::second_t totalTime;
+  wpi::units::meter_t totalDistance;
+  wpi::units::second_t totalTime;
 
   std::vector<ThunderAutoOutputTrajectoryPoint> points;  // Ordered by time.
   std::vector<ThunderAutoOutputTrajectorySegment> segments;
 
   std::string startAction;
   std::string endAction;
-  std::map<units::second_t, std::string> stopActions;
-  std::multimap<units::second_t, std::string> actions;
+  std::map<wpi::units::second_t, std::string> stopActions;
+  std::multimap<wpi::units::second_t, std::string> actions;
 
   /**
    * Returns the index of an output trajectory point at the given trajectory position. This function completes
@@ -100,13 +101,13 @@ struct ThunderAutoOutputTrajectory {
 
 struct ThunderAutoPartialOutputTrajectoryPoint {
   Point2d position;
-  units::meter_t distance;
+  wpi::units::meter_t distance;
 };
 
 struct ThunderAutoPartialOutputTrajectory {
-  units::second_t buildTimestamp;
+  wpi::units::second_t buildTimestamp;
 
-  units::meter_t totalDistance;
+  wpi::units::meter_t totalDistance;
 
   std::vector<ThunderAutoPartialOutputTrajectoryPoint> points;
   std::vector<ThunderAutoOutputTrajectorySegment> segments;
@@ -232,8 +233,8 @@ struct ThunderAutoCSVExportProperties {
   bool operator==(const ThunderAutoCSVExportProperties& other) const noexcept = default;
 };
 
-void from_json(const wpi::json& json, ThunderAutoCSVExportProperties& properties);
-void to_json(wpi::json& json, const ThunderAutoCSVExportProperties& properties) noexcept;
+void from_json(const nlohmann::json& json, ThunderAutoCSVExportProperties& properties);
+void to_json(nlohmann::json& json, const ThunderAutoCSVExportProperties& properties) noexcept;
 
 /**
  * Exports the given ThunderAutoOutputTrajectory to a file at the specified path.

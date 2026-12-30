@@ -3,14 +3,14 @@
 #include <ThunderLibCore/Types.hpp>
 #include <ThunderLibCore/Error.hpp>
 
-#include <units/angle.h>
-#include <units/length.h>
-#include <units/velocity.h>
-#include <units/angular_velocity.h>
-#include <units/acceleration.h>
-#include <units/angular_acceleration.h>
-#include <frc/geometry/Pose2d.h>
-#include <wpi/json.h>
+#include <wpi/units/angle.hpp>
+#include <wpi/units/length.hpp>
+#include <wpi/units/velocity.hpp>
+#include <wpi/units/angular_velocity.hpp>
+#include <wpi/units/acceleration.hpp>
+#include <wpi/units/angular_acceleration.hpp>
+#include <wpi/math/geometry/Pose2d.hpp>
+#include <nlohmann/json.hpp>
 #include <gcem.hpp>
 
 #include <initializer_list>
@@ -152,7 +152,7 @@ class ThunderAutoTrajectorySkeletonWaypoint {
   HeadingAngles m_headings;
   HeadingWeights m_headingWeights;
 
-  std::optional<units::meters_per_second_t> m_maxVelocityOverride;
+  std::optional<wpi::units::meters_per_second_t> m_maxVelocityOverride;
   CanonicalAngle m_stopRotation;
   std::string m_stopAction;
 
@@ -168,7 +168,7 @@ class ThunderAutoTrajectorySkeletonWaypoint {
                                         HeadingWeights headingWeights);
 
   ThunderAutoTrajectorySkeletonWaypoint(Point2d position,
-                                        units::meters_per_second_t velocityOverride,
+                                        wpi::units::meters_per_second_t velocityOverride,
                                         HeadingAngles headings,
                                         HeadingWeights headingWeights);
 
@@ -185,7 +185,7 @@ class ThunderAutoTrajectorySkeletonWaypoint {
   Point2d position() const { return m_position; }
   void setPosition(const Point2d& position) { m_position = position; }
 
-  void translate(units::meter_t dx, units::meter_t dy) { translate(Point2d{dx, dy}); }
+  void translate(wpi::units::meter_t dx, wpi::units::meter_t dy) { translate(Point2d{dx, dy}); }
   void translate(const Point2d& translation) { m_position += translation; }
 
   // Headings
@@ -229,13 +229,13 @@ class ThunderAutoTrajectorySkeletonWaypoint {
   void setStopAction(const std::string& action) noexcept { m_stopAction = action; }
   void clearStopAction() noexcept { m_stopAction.clear(); }
 
-  std::optional<units::meters_per_second_t> maxVelocityOverride() const noexcept {
+  std::optional<wpi::units::meters_per_second_t> maxVelocityOverride() const noexcept {
     return m_maxVelocityOverride;
   }
 
   bool hasMaxVelocityOverride() const noexcept { return m_maxVelocityOverride.has_value(); }
 
-  void setMaxVelocityOverride(units::meters_per_second_t velocity) noexcept;
+  void setMaxVelocityOverride(wpi::units::meters_per_second_t velocity) noexcept;
   void resetMaxVelocityOverride() noexcept;
 
   // Link
@@ -255,11 +255,11 @@ class ThunderAutoTrajectorySkeletonWaypoint {
 };
 
 struct ThunderAutoTrajectorySkeletonSettings {
-  units::meters_per_second_t maxLinearVelocity = 2.0_mps;
-  units::meters_per_second_squared_t maxLinearAcceleration = 2_mps_sq;
-  units::meters_per_second_squared_t maxCentripetalAcceleration = 2 * 9.81_mps_sq;
-  units::radians_per_second_t maxAngularVelocity = 270_deg_per_s;
-  units::radians_per_second_squared_t maxAngularAcceleration = 270_deg_per_s_sq;
+  wpi::units::meters_per_second_t maxLinearVelocity = 2.0_mps;
+  wpi::units::meters_per_second_squared_t maxLinearAcceleration = 2_mps_sq;
+  wpi::units::meters_per_second_squared_t maxCentripetalAcceleration = 2 * 9.81_mps_sq;
+  wpi::units::radians_per_second_t maxAngularVelocity = 270_deg_per_s;
+  wpi::units::radians_per_second_squared_t maxAngularAcceleration = 270_deg_per_s_sq;
 
   bool operator==(const ThunderAutoTrajectorySkeletonSettings& other) const = default;
 };
@@ -380,12 +380,12 @@ struct ThunderAutoTrajectoryAction {
 };
 
 struct ThunderAutoTrajectoryBehavior {
-  frc::Pose2d startPose;
-  frc::Pose2d endPose;
+  wpi::math::Pose2d startPose;
+  wpi::math::Pose2d endPose;
 
   ThunderAutoTrajectoryBehavior() = default;
 
-  ThunderAutoTrajectoryBehavior(frc::Pose2d startPose, frc::Pose2d endPose)
+  ThunderAutoTrajectoryBehavior(wpi::math::Pose2d startPose, wpi::math::Pose2d endPose)
       : startPose(startPose), endPose(endPose) {}
 
   bool operator==(const ThunderAutoTrajectoryBehavior& other) const = default;
@@ -421,7 +421,7 @@ class ThunderAutoTrajectorySkeleton {
                                 ThunderAutoTrajectorySkeletonSettings settings = {})
       : m_settings(settings), m_points(points), m_startRotation(startRotation), m_endRotation(endRotation) {}
 
-  explicit ThunderAutoTrajectorySkeleton(const wpi::json& json) : ThunderAutoTrajectorySkeleton() {
+  explicit ThunderAutoTrajectorySkeleton(const nlohmann::json& json) : ThunderAutoTrajectorySkeleton() {
     fromJson(json);
   }
 
@@ -432,14 +432,14 @@ class ThunderAutoTrajectorySkeleton {
    *
    * @param json The JSON object containing the trajectory skeleton.
    */
-  void fromJson(const wpi::json& json);
+  void fromJson(const nlohmann::json& json);
 
   /**
    * Fill the trajectory skeleton from pre-2026 JSON format.
    *
    * @param json The JSON object containing the trajectory skeleton.
    */
-  void fromJsonPre2026(const wpi::json& json,
+  void fromJsonPre2026(const nlohmann::json& json,
                        std::span<std::string> actions,
                        std::span<std::string> waypointLinks);
 
@@ -568,7 +568,7 @@ class ThunderAutoTrajectorySkeleton {
    * @param minSeparationDistance The minimum allowable distance in between rotation targets.
    * @param trajectoryPositionData
    */
-  void separateRotations(units::meter_t minSeparationDistance,
+  void separateRotations(wpi::units::meter_t minSeparationDistance,
                          const struct ThunderAutoPartialOutputTrajectory* trajectoryPositionData);
 
  private:
@@ -580,7 +580,7 @@ class ThunderAutoTrajectorySkeleton {
   void shiftRotationAndActionPositions(ThunderAutoTrajectoryPosition shiftStartPosition, double shiftAmount);
 };
 
-void to_json(wpi::json& json, const ThunderAutoTrajectorySkeleton& trajectory);
-void from_json(const wpi::json& json, ThunderAutoTrajectorySkeleton& trajectory);
+void to_json(nlohmann::json& json, const ThunderAutoTrajectorySkeleton& trajectory);
+void from_json(const nlohmann::json& json, ThunderAutoTrajectorySkeleton& trajectory);
 
 }  // namespace thunder::core

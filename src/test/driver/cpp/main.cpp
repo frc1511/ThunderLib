@@ -1,5 +1,6 @@
 #include <ThunderLibDriverTests/ThunderLibDriverTests.hpp>
-#include <fmt/format.h>
+#include <catch2/catch_session.hpp>
+#include <spdlog/fmt/fmt.h>
 #include <ctime>
 
 using namespace thunder;
@@ -41,6 +42,5 @@ int main(int argc, char** argv) {
 
   ThunderLibLogger::Info("Starting ThunderLibDriverTests...");
 
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
+  return Catch::Session().run(argc, argv);
 }

@@ -21,7 +21,8 @@ namespace thunder::driver {
 
 class ThunderAutoSendableChooser {
  public:
-  // We cannot use frc::SendableChooser directly, so we need a function to add choices to the actual chooser.
+  // We cannot use wpi::tunables::Selectable directly, so we need a function to add choices to the actual
+  // chooser.
   using AddChooserSelectionFunc = std::function<void(const ThunderAutoSendableChooserSelection&)>;
   using PublishChooserFunc = std::function<void(const std::string& key)>;
 

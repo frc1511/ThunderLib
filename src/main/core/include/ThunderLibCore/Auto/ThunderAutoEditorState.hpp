@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ThunderLibCore/Auto/ThunderAutoMode.hpp>
-#include <wpi/json.h>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <optional>
 
@@ -30,8 +30,8 @@ struct ThunderAutoTrajectoryEditorState {
 const char* TrajectorySelectionToString(
     ThunderAutoTrajectoryEditorState::TrajectorySelection trajectorySelection) noexcept;
 
-void from_json(const wpi::json& json, ThunderAutoTrajectoryEditorState& state);
-void to_json(wpi::json& json, const ThunderAutoTrajectoryEditorState& state) noexcept;
+void from_json(const nlohmann::json& json, ThunderAutoTrajectoryEditorState& state);
+void to_json(nlohmann::json& json, const ThunderAutoTrajectoryEditorState& state) noexcept;
 
 // State for Auto Mode editor.
 struct ThunderAutoModeEditorState {
@@ -41,8 +41,8 @@ struct ThunderAutoModeEditorState {
   bool operator==(const ThunderAutoModeEditorState& other) const noexcept = default;
 };
 
-void from_json(const wpi::json& json, ThunderAutoModeEditorState& state);
-void to_json(wpi::json& json, const ThunderAutoModeEditorState& state) noexcept;
+void from_json(const nlohmann::json& json, ThunderAutoModeEditorState& state);
+void to_json(nlohmann::json& json, const ThunderAutoModeEditorState& state) noexcept;
 
 struct ThunderAutoEditorState {
   enum class View {
@@ -58,7 +58,7 @@ struct ThunderAutoEditorState {
   bool operator==(const ThunderAutoEditorState& other) const noexcept = default;
 };
 
-void from_json(const wpi::json& json, ThunderAutoEditorState& state);
-void to_json(wpi::json& json, const ThunderAutoEditorState& state) noexcept;
+void from_json(const nlohmann::json& json, ThunderAutoEditorState& state);
+void to_json(nlohmann::json& json, const ThunderAutoEditorState& state) noexcept;
 
 }  // namespace thunder::core

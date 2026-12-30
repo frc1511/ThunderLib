@@ -16,7 +16,7 @@ bool ThunderAutoTrajectory::isValid() const noexcept {
   return m_handle != nullptr;
 }
 
-TrajectoryState ThunderAutoTrajectory::sample(units::second_t time) const noexcept {
+TrajectoryState ThunderAutoTrajectory::sample(wpi::units::second_t time) const noexcept {
   if (!m_handle) {
     return TrajectoryState{};
   }
@@ -26,7 +26,7 @@ TrajectoryState ThunderAutoTrajectory::sample(units::second_t time) const noexce
   return state;
 }
 
-units::second_t ThunderAutoTrajectory::getDuration() const noexcept {
+wpi::units::second_t ThunderAutoTrajectory::getDuration() const noexcept {
   if (!m_handle) {
     return 0_s;
   }
@@ -72,18 +72,18 @@ const std::string& ThunderAutoTrajectory::getEndAction() const noexcept {
   return m_handle->getEndAction();
 }
 
-const std::map<units::second_t, std::string>& ThunderAutoTrajectory::getStopActions() const noexcept {
+const std::map<wpi::units::second_t, std::string>& ThunderAutoTrajectory::getStopActions() const noexcept {
   if (!m_handle) {
-    static const std::map<units::second_t, std::string> emptyMap;
+    static const std::map<wpi::units::second_t, std::string> emptyMap;
     return emptyMap;
   }
 
   return m_handle->getStopActions();
 }
 
-const std::multimap<units::second_t, std::string>& ThunderAutoTrajectory::getActions() const noexcept {
+const std::multimap<wpi::units::second_t, std::string>& ThunderAutoTrajectory::getActions() const noexcept {
   if (!m_handle) {
-    static const std::multimap<units::second_t, std::string> emptyMap;
+    static const std::multimap<wpi::units::second_t, std::string> emptyMap;
     return emptyMap;
   }
 

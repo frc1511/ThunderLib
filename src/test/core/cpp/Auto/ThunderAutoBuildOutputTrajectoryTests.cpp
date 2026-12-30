@@ -4,8 +4,10 @@
 #include <ThunderLibCore/Auto/ThunderAutoOutputTrajectory.hpp>
 
 using namespace thunder::core;
+using Catch::Matchers::WithinAbs;
 
-TEST(ThunderAutoBuildOutputTrajectoryTests, BuildTrajectory) {
+TEST_CASE("ThunderAutoBuildOutputTrajectoryTests.BuildTrajectory",
+          "[ThunderAutoBuildOutputTrajectoryTests]") {
   const std::filesystem::path kTestOutputPath =
       GetTestOutputPath() / "BuildOutputTrajectoryTests_BuildTrajectory";
   std::filesystem::create_directory(kTestOutputPath);
@@ -57,8 +59,8 @@ TEST(ThunderAutoBuildOutputTrajectoryTests, BuildTrajectory) {
   // Build the trajectory.
 
   std::unique_ptr<ThunderAutoOutputTrajectory> outputTrajectory;
-  ASSERT_NO_THROW(outputTrajectory = BuildThunderAutoOutputTrajectory(trajectory, settings));
-  ASSERT_NE(outputTrajectory, nullptr);
+  REQUIRE_NOTHROW(outputTrajectory = BuildThunderAutoOutputTrajectory(trajectory, settings));
+  REQUIRE(outputTrajectory != nullptr);
 
   // Export default properties to CSV.
   {
@@ -94,12 +96,13 @@ TEST(ThunderAutoBuildOutputTrajectoryTests, BuildTrajectory) {
 
 #define DOUBLE_TOLERANCE 1e-2
 
-TEST(ThunderAutoBuildOutputTrajectoryTests, BuildSimpleTrajectory) {
+TEST_CASE("ThunderAutoBuildOutputTrajectoryTests.BuildSimpleTrajectory",
+          "[ThunderAutoBuildOutputTrajectoryTests]") {
   std::filesystem::path projectPath = kTestResourcesPath / "ThunderAuto" / "SimpleTrajectory.thunderauto";
 
   std::unique_ptr<ThunderAutoProject> project;
-  ASSERT_NO_THROW(project = LoadThunderAutoProject(projectPath));
-  ASSERT_NE(project, nullptr);
+  REQUIRE_NOTHROW(project = LoadThunderAutoProject(projectPath));
+  REQUIRE(project != nullptr);
 
   // Don't care about settings - that's tested elsewhere.
 
@@ -108,115 +111,121 @@ TEST(ThunderAutoBuildOutputTrajectoryTests, BuildSimpleTrajectory) {
   const std::string trajectoryName = "MySimpleTrajectory";
 
   const ThunderAutoProjectState& state = project->state();
-  ASSERT_TRUE(state.trajectories.contains(trajectoryName));
+  REQUIRE(state.trajectories.contains(trajectoryName));
 
   const ThunderAutoTrajectorySkeleton& skeleton = state.trajectories.at(trajectoryName);
 
   // Build the trajectory.
 
   std::unique_ptr<ThunderAutoOutputTrajectory> trajectory;
-  ASSERT_NO_THROW(trajectory = BuildThunderAutoOutputTrajectory(skeleton, kHighResOutputTrajectorySettings));
-  ASSERT_NE(trajectory, nullptr);
+  REQUIRE_NOTHROW(trajectory = BuildThunderAutoOutputTrajectory(skeleton, kHighResOutputTrajectorySettings));
+  REQUIRE(trajectory != nullptr);
 
-  EXPECT_NEAR(trajectory->totalTime.value(), 5.5, DOUBLE_TOLERANCE);
+  CHECK_THAT(trajectory->totalTime.value(), WithinAbs(5.5, DOUBLE_TOLERANCE));
 
   // Start & end actions
-  ASSERT_EQ(trajectory->startAction, "StartAction");
-  ASSERT_EQ(trajectory->endAction, "EndAction");
+  REQUIRE(trajectory->startAction == "StartAction");
+  REQUIRE(trajectory->endAction == "EndAction");
 
   // Positioned action
   {
-    ASSERT_EQ(trajectory->actions.size(), 1UL);
+    REQUIRE(trajectory->actions.size() == 1UL);
     const auto& [time, name] = *trajectory->actions.begin();
-    EXPECT_NEAR(time.value(), 1.75, DOUBLE_TOLERANCE);
-    EXPECT_EQ(name, "PositionedAction");
+    CHECK_THAT(time.value(), WithinAbs(1.75, DOUBLE_TOLERANCE));
+    CHECK(name == "PositionedAction");
   }
 
   // Check states at various times.
 
-  auto sample = [&trajectory](units::second_t time) {
+  auto sample = [&trajectory](wpi::units::second_t time) {
     auto it = std::lower_bound(
         trajectory->points.begin(), trajectory->points.end(), time,
-        [](const ThunderAutoOutputTrajectoryPoint& point, units::second_t t) { return point.time < t; });
+        [](const ThunderAutoOutputTrajectoryPoint& point, wpi::units::second_t t) { return point.time < t; });
 
     return it;
   };
 
-  const frc::Pose2d expectedStartPose(7.8_m, 6.7_m, frc::Rotation2d(0_deg));
+  const wpi::math::Pose2d expectedStartPose(7.8_m, 6.7_m, wpi::math::Rotation2d(0_deg));
 
   // The start of the first segment.
   {
     auto it = sample(0.0_s);
-    ASSERT_NE(it, trajectory->points.end());
+    REQUIRE(it != trajectory->points.end());
 
     const ThunderAutoOutputTrajectoryPoint& point = *it;
 
-    EXPECT_NEAR(point.time.value(), 0.0, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.time.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(point.distance.value(), 0.0, DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.x.value(), expectedStartPose.X().value(), DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.y.value(), expectedStartPose.Y().value(), DOUBLE_TOLERANCE);
-    EXPECT_NEAR(std::abs(point.rotation.degrees().value()), expectedStartPose.Rotation().Degrees().value(),
-                DOUBLE_TOLERANCE);
+    CHECK_THAT(point.distance.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.x.value(), WithinAbs(expectedStartPose.X().value(), DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.y.value(), WithinAbs(expectedStartPose.Y().value(), DOUBLE_TOLERANCE));
+    CHECK_THAT(std::abs(point.rotation.degrees().value()),
+               WithinAbs(expectedStartPose.Rotation().Degrees().value(), DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(point.chassisSpeeds.vx.value(), 0.0, DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.chassisSpeeds.vy.value(), 0.0, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.chassisSpeeds.vx.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
+    CHECK_THAT(point.chassisSpeeds.vy.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(point.linearVelocity.value(), 0.0, DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.angularVelocity.value(), 0.0, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.linearVelocity.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
+    CHECK_THAT(point.angularVelocity.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(std::abs(point.heading.degrees().value()), 180,
-                DOUBLE_TOLERANCE);  // -180 or +180, they're the same
+    CHECK_THAT(std::abs(point.heading.degrees().value()),
+               WithinAbs(180, DOUBLE_TOLERANCE));  // -180 or +180, they're the same
   }
 
   // Acceleration
   {
     auto it = sample(0.5_s);
-    ASSERT_NE(it, trajectory->points.end());
+    REQUIRE(it != trajectory->points.end());
 
     const ThunderAutoOutputTrajectoryPoint& point = *it;
 
-    EXPECT_NEAR(point.time.value(), 0.5, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.time.value(), WithinAbs(0.5, DOUBLE_TOLERANCE));
 
-    frc::Pose2d expectedPose = expectedStartPose + frc::Transform2d(-0.25_m, 0_m, frc::Rotation2d(0.0_rad));
-    EXPECT_NEAR(point.distance.value(), 0.25, DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.x.value(), expectedPose.X().value(), DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.y.value(), expectedPose.Y().value(), DOUBLE_TOLERANCE);
-    EXPECT_GT(std::abs(point.rotation.degrees().value()), 0.0);  // Should be turning
+    wpi::math::Pose2d expectedPose =
+        expectedStartPose + wpi::math::Transform2d(-0.25_m, 0_m, wpi::math::Rotation2d(0.0_rad));
+    CHECK_THAT(point.distance.value(), WithinAbs(0.25, DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.x.value(), WithinAbs(expectedPose.X().value(), DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.y.value(), WithinAbs(expectedPose.Y().value(), DOUBLE_TOLERANCE));
+    CHECK(std::abs(point.rotation.degrees().value()) > 0.0);  // Should be turning
 
-    EXPECT_NEAR(point.chassisSpeeds.vx.value(), -1.0, DOUBLE_TOLERANCE);  // Halfway to peak velocity
-    EXPECT_NEAR(point.chassisSpeeds.vy.value(), 0.0, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.chassisSpeeds.vx.value(),
+               WithinAbs(-1.0, DOUBLE_TOLERANCE));  // Halfway to peak velocity
+    CHECK_THAT(point.chassisSpeeds.vy.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(point.linearVelocity.value(), 1.0, DOUBLE_TOLERANCE);  // Halfway to peak velocity
-    EXPECT_GT(std::abs(point.angularVelocity.value()), 0.0);           // Should be turning
+    CHECK_THAT(point.linearVelocity.value(), WithinAbs(1.0, DOUBLE_TOLERANCE));  // Halfway to peak velocity
+    CHECK(std::abs(point.angularVelocity.value()) > 0.0);                        // Should be turning
 
-    EXPECT_NEAR(std::abs(point.heading.degrees().value()), 180,
-                DOUBLE_TOLERANCE);  // -180 or +180, they're the same
+    CHECK_THAT(std::abs(point.heading.degrees().value()),
+               WithinAbs(180, DOUBLE_TOLERANCE));  // -180 or +180, they're the same
   }
 
   // The center of the first segment.
   {
     auto it = sample(1.75_s);
-    ASSERT_NE(it, trajectory->points.end());
+    REQUIRE(it != trajectory->points.end());
 
     const ThunderAutoOutputTrajectoryPoint& point = *it;
 
-    EXPECT_NEAR(point.time.value(), 1.75, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.time.value(), WithinAbs(1.75, DOUBLE_TOLERANCE));
 
-    frc::Pose2d expectedPose = expectedStartPose + frc::Transform2d(-2.5_m, 0_m, frc::Rotation2d(90_deg));
-    EXPECT_NEAR(point.distance.value(), 2.5, DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.x.value(), expectedPose.X().value(), DOUBLE_TOLERANCE);
-    EXPECT_NEAR(point.position.y.value(), expectedPose.Y().value(), DOUBLE_TOLERANCE);
-    EXPECT_NEAR(std::abs(point.rotation.degrees().value()), expectedPose.Rotation().Degrees().value(),
-                0.5);  // Turning one way or the other, don't care
+    wpi::math::Pose2d expectedPose =
+        expectedStartPose + wpi::math::Transform2d(-2.5_m, 0_m, wpi::math::Rotation2d(90_deg));
+    CHECK_THAT(point.distance.value(), WithinAbs(2.5, DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.x.value(), WithinAbs(expectedPose.X().value(), DOUBLE_TOLERANCE));
+    CHECK_THAT(point.position.y.value(), WithinAbs(expectedPose.Y().value(), DOUBLE_TOLERANCE));
+    CHECK_THAT(std::abs(point.rotation.degrees().value()),
+               WithinAbs(expectedPose.Rotation().Degrees().value(),
+                         0.5));  // Turning one way or the other, don't care
 
-    EXPECT_NEAR(point.chassisSpeeds.vx.value(), -2.0, DOUBLE_TOLERANCE);  // Peak (max configured) velocity
-    EXPECT_NEAR(point.chassisSpeeds.vy.value(), 0.0, DOUBLE_TOLERANCE);
+    CHECK_THAT(point.chassisSpeeds.vx.value(),
+               WithinAbs(-2.0, DOUBLE_TOLERANCE));  // Peak (max configured) velocity
+    CHECK_THAT(point.chassisSpeeds.vy.value(), WithinAbs(0.0, DOUBLE_TOLERANCE));
 
-    EXPECT_NEAR(point.linearVelocity.value(), 2.0, DOUBLE_TOLERANCE);  // Peak (max configured) velocity
-    EXPECT_GT(std::abs(point.angularVelocity.value()), 0.0);           // Should be turning
+    CHECK_THAT(point.linearVelocity.value(),
+               WithinAbs(2.0, DOUBLE_TOLERANCE));          // Peak (max configured) velocity
+    CHECK(std::abs(point.angularVelocity.value()) > 0.0);  // Should be turning
 
-    EXPECT_NEAR(std::abs(point.heading.degrees().value()), 180,
-                DOUBLE_TOLERANCE);  // -180 or +180, they're the same
+    CHECK_THAT(std::abs(point.heading.degrees().value()),
+               WithinAbs(180, DOUBLE_TOLERANCE));  // -180 or +180, they're the same
   }
 }

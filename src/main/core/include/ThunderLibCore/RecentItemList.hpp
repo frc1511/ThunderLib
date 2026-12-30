@@ -1,6 +1,6 @@
 #pragma once
 
-#include <wpi/static_circular_buffer.h>
+#include <wpi/util/static_circular_buffer.hpp>
 #include <cstddef>
 #include <algorithm>
 
@@ -8,7 +8,7 @@ namespace thunder::core {
 
 template <typename T, size_t N>
 struct RecentItemList {
-  using ListType = wpi::static_circular_buffer<T, N>;
+  using ListType = wpi::util::static_circular_buffer<T, N>;
   ListType m_files;
 
  public:

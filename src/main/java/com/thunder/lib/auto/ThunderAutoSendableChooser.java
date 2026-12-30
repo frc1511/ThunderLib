@@ -9,13 +9,13 @@ import com.thunder.lib.commands.ThunderAutoTrajectoryCommand;
 import com.thunder.lib.jni.ThunderLibJNI;
 import com.thunder.lib.trajectory.ThunderTrajectoryRunnerProperties;
 
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
- * A wrapper around SendableChooser to handle ThunderAuto trajectory, auto mode,
+ * A wrapper around Selectable to handle ThunderAuto trajectory, auto mode,
  * and command selections.
  *
  * This chooser will automatically update its options when the associated
@@ -23,33 +23,33 @@ import edu.wpi.first.wpilibj2.command.Commands;
  */
 public class ThunderAutoSendableChooser {
   /**
-   * Default constructor. The chooser will not be published to SmartDashboard
+   * Default constructor. The chooser will not be published to the dashboard
    * until publish() is called.
    */
   public ThunderAutoSendableChooser() {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_construct(
         this::addChooserSelection, this::publishChooser);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
-    m_chooser.setDefaultOption("Do Nothing", new ChooserSelection());
+    m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
 
   /**
-   * Constructs an empty chooser and publishes it to SmartDashboard under the
+   * Constructs an empty chooser and publishes it to the dashboard under the
    * given key.
    *
-   * @param smartDashboardKey The key in SmartDashboard to publish the chooser
+   * @param smartDashboardKey The dashboard key to publish the chooser
    *                          under.
    */
   public ThunderAutoSendableChooser(String smartDashboardKey) {
     m_handle = ThunderLibJNI.ThunderAutoSendableChooser_constructWithSmartDashboardKey(
         this::addChooserSelection, this::publishChooser, smartDashboardKey);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
-    m_chooser.setDefaultOption("Do Nothing", new ChooserSelection());
+    m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
 
   /**
    * Constructs a chooser with the given trajectory runner properties.
-   * The chooser will not be published to SmartDashboard until publish() is
+   * The chooser will not be published to the dashboard until publish() is
    * called.
    *
    * @param runnerProps The trajectory runner properties to use for making
@@ -60,15 +60,15 @@ public class ThunderAutoSendableChooser {
         this::addChooserSelection, this::publishChooser);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_runnerProps = Optional.of(runnerProps);
-    m_chooser.setDefaultOption("Do Nothing", new ChooserSelection());
+    m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
 
   /**
    * Constructs a chooser with the given trajectory runner properties and
-   * publishes it to SmartDashboard under
+   * publishes it to the dashboard under
    * the given key.
    *
-   * @param smartDashboardKey The key in SmartDashboard to publish the chooser
+   * @param smartDashboardKey The dashboard key to publish the chooser
    *                          under.
    * @param runnerProps       The trajectory runner properties to use for making
    *                          trajectory commands.
@@ -78,7 +78,7 @@ public class ThunderAutoSendableChooser {
         this::addChooserSelection, this::publishChooser, smartDashboardKey);
     m_cleaner.register(this, new ThunderAutoSendableChooserCleanup(m_handle));
     m_runnerProps = Optional.of(runnerProps);
-    m_chooser.setDefaultOption("Do Nothing", new ChooserSelection());
+    m_chooser.addDefault("Do Nothing", new ChooserSelection());
   }
 
   /**
@@ -91,7 +91,7 @@ public class ThunderAutoSendableChooser {
   }
 
   /**
-   * Publishes the chooser to SmartDashboard. This only needs to be called once,
+   * Publishes the chooser to the dashboard. This only needs to be called once,
    * as the chooser will
    * automatically refresh the chooser when changes are made.
    *
@@ -319,16 +319,24 @@ public class ThunderAutoSendableChooser {
   }
 
   private void addChooserSelection(ChooserSelection selection) {
-    m_chooser.addOption(selection.itemName, selection);
+    m_chooser.add(selection.itemName, selection);
   }
 
   private void publishChooser(String smartDashboardKey) {
-    SmartDashboard.putData(smartDashboardKey, m_chooser);
-    SmartDashboard.updateValues();
+    // Options that are added after publishing are updated automatically, so only
+    // publish once for each key.
+    if (smartDashboardKey.equals(m_publishedKey)) {
+      return;
+    }
+
+    if (Tunables.publish(smartDashboardKey, m_chooser)) {
+      m_publishedKey = smartDashboardKey;
+    }
   }
 
   private long m_handle = 0;
-  private SendableChooser<ChooserSelection> m_chooser = new SendableChooser<>();
+  private Selectable<ChooserSelection> m_chooser = new Selectable<>();
+  private String m_publishedKey = "";
 
   private Optional<ThunderTrajectoryRunnerProperties> m_runnerProps = Optional.empty();
   private HashMap<String, ThunderAutoProject> m_includedProjects = new HashMap<>();

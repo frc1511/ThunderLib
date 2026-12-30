@@ -3,9 +3,9 @@
 #include <ThunderLib/Auto/ThunderAutoMode.hpp>
 #include <ThunderLib/Auto/ThunderAutoProject.hpp>
 #include <ThunderLib/Trajectory/TrajectoryRunnerProperties.hpp>
-#include <frc2/command/Command.h>
-#include <frc2/command/Commands.h>
-#include <frc2/command/CommandHelper.h>
+#include <wpi/commands2/Command.hpp>
+#include <wpi/commands2/Commands.hpp>
+#include <wpi/commands2/CommandHelper.hpp>
 #include <memory>
 
 namespace thunder {
@@ -13,7 +13,7 @@ namespace thunder {
 /**
  * A command that executes a ThunderAuto Auto Mode.
  */
-class ThunderAutoModeCommand : public frc2::CommandHelper<frc2::Command, ThunderAutoModeCommand> {
+class ThunderAutoModeCommand : public wpi::cmd::CommandHelper<wpi::cmd::Command, ThunderAutoModeCommand> {
  public:
   /**
    * Constructs a ThunderAutoModeCommand.
@@ -48,7 +48,7 @@ class ThunderAutoModeCommand : public frc2::CommandHelper<frc2::Command, Thunder
 
   bool m_isFinished = true;
   std::shared_ptr<ThunderAutoModeStep> m_currentStep;
-  frc2::CommandPtr m_currentStepCommand = frc2::cmd::None();
+  wpi::cmd::CommandPtr m_currentStepCommand = wpi::cmd::None();
   bool m_currentStepWasInitialized = false;
   bool m_firstTrajectoryWasSeen = false;
 };

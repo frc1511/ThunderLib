@@ -1,11 +1,11 @@
 #include "subsystems/DriveSubsystem.h"
 
-#include <frc/DriverStation.h>
-#include <frc/smartdashboard/SmartDashboard.h>
-#include <frc/RobotBase.h>
+#include <wpi/driverstation/MatchState.hpp>
+#include <wpi/telemetry/Telemetry.hpp>
+#include <wpi/framework/RobotBase.hpp>
 
 DriveSubsystem::DriveSubsystem() {
-  gyro.Reset();
+  gyro.ResetYaw();
 }
 
 void DriveSubsystem::Periodic() {
@@ -19,34 +19,32 @@ const thunder::TrajectoryRunnerProperties& DriveSubsystem::GetTrajectoryRunnerPr
   return trajectoryRunnerProperties;
 }
 
-void DriveSubsystem::Drive(units::meters_per_second_t xSpeed,
-                           units::meters_per_second_t ySpeed,
-                           units::radians_per_second_t rot,
+void DriveSubsystem::Drive(wpi::units::meters_per_second_t xSpeed,
+                           wpi::units::meters_per_second_t ySpeed,
+                           wpi::units::radians_per_second_t rot,
                            bool fieldRelative) {
-  frc::ChassisSpeeds speeds(xSpeed, ySpeed, rot);
+  wpi::math::ChassisVelocities velocities{xSpeed, ySpeed, rot};
 
   if (fieldRelative) {
-    // Invert speeds when controlling from the perspective of red driver station.
-    // For testing, keep normal when no auto mode was run yet (pose was never set).
-    if (frc::DriverStation::GetAlliance() == frc::DriverStation::Alliance::kRed && wasPoseSet) {
-      speeds.vx = -speeds.vx;
-      speeds.vy = -speeds.vy;
+    // The field's +X axis points toward the blue alliance wall, so invert the velocities when controlling
+    // from the perspective of the blue driver station. For testing, keep normal when no auto mode was run yet
+    // (pose was never set).
+    if (wpi::MatchState::GetAlliance() != wpi::Alliance::RED && wasPoseSet) {
+      velocities.vx = -velocities.vx;
+      velocities.vy = -velocities.vy;
     }
 
-    speeds = frc::ChassisSpeeds::FromFieldRelativeSpeeds(speeds, GetCurrentPose().Rotation());
+    velocities = velocities.ToRobotRelative(GetCurrentPose().Rotation());
   }
 
-  frc::ChassisSpeeds discretizedSpeeds =
-      frc::ChassisSpeeds::Discretize(speeds.vx, speeds.vy, speeds.omega, kPeriodicUpdateTime);
-
-  SetChassisSpeeds(discretizedSpeeds);
+  SetChassisVelocities(velocities.Discretize(kPeriodicUpdateTime));
 }
 
-frc::Pose2d DriveSubsystem::GetCurrentPose() const {
+wpi::math::Pose2d DriveSubsystem::GetCurrentPose() const {
   return odometry.GetPose();
 }
 
-void DriveSubsystem::SetCurrentPose(const frc::Pose2d& pose) {
+void DriveSubsystem::SetCurrentPose(const wpi::math::Pose2d& pose) {
   odometry.ResetPosition(gyro.GetRotation2d(), GetModulePositions(), pose);
 
   // Important - reset controllers to prevent sudden jumps. ThunderLib does not do this for you.
@@ -57,23 +55,23 @@ void DriveSubsystem::SetCurrentPose(const frc::Pose2d& pose) {
   wasPoseSet = true;
 }
 
-void DriveSubsystem::SetChassisSpeeds(const frc::ChassisSpeeds& speeds) {
-  // In simulation, update the gyro angle based on the chassis angular speed.
-  if (frc::RobotBase::IsSimulation()) {
-    units::degree_t newAngle = units::degree_t{gyro.GetAngle()} - speeds.omega * kPeriodicUpdateTime;
-    gyroSim.SetAngle(newAngle.value());
+void DriveSubsystem::SetChassisVelocities(const wpi::math::ChassisVelocities& velocities) {
+  // In simulation, update the gyro angle based on the chassis angular velocity.
+  if (wpi::RobotBase::IsSimulation()) {
+    simulatedYaw += velocities.omega * kPeriodicUpdateTime;
+    gyroSim.SetYaw(simulatedYaw);
   }
 
-  wpi::array<frc::SwerveModuleState, 4> swerveModuleStates = kinematics.ToSwerveModuleStates(speeds);
-  frc::SwerveDriveKinematics<4>::DesaturateWheelSpeeds(&swerveModuleStates, DriveConstants::kMaxVelocity);
+  auto [fl, fr, bl, br] = kinematics.DesaturateWheelVelocities(
+      kinematics.ToSwerveModuleVelocities(velocities), DriveConstants::kMaxVelocity);
 
-  frontLeft.SetDesiredState(swerveModuleStates[0]);
-  frontRight.SetDesiredState(swerveModuleStates[1]);
-  backLeft.SetDesiredState(swerveModuleStates[2]);
-  backRight.SetDesiredState(swerveModuleStates[3]);
+  frontLeft.SetDesiredVelocity(fl);
+  frontRight.SetDesiredVelocity(fr);
+  backLeft.SetDesiredVelocity(bl);
+  backRight.SetDesiredVelocity(br);
 }
 
-wpi::array<frc::SwerveModulePosition, 4> DriveSubsystem::GetModulePositions() const {
+wpi::util::array<wpi::math::SwerveModulePosition, 4> DriveSubsystem::GetModulePositions() const {
   return {frontLeft.GetPosition(), frontRight.GetPosition(), backLeft.GetPosition(), backRight.GetPosition()};
 }
 
@@ -83,5 +81,5 @@ void DriveSubsystem::UpdateOdometry() {
 
 void DriveSubsystem::SendFeedback() {
   field.SetRobotPose(odometry.GetPose());
-  frc::SmartDashboard::PutData("Field", &field);
+  wpi::telemetry::Log("Field", field);
 }

@@ -63,7 +63,6 @@ public final class Constants {
     public static final int kBRTurningEncoderChannelA = 15;
     public static final int kBRTurningEncoderChannelB = 16;
 
-    public static final int kGyroChannel = 0;
   }
 
   public static final double kPeriodSeconds = 0.02;

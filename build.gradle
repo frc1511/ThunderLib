@@ -1,17 +1,24 @@
-import edu.wpi.first.toolchain.*
+import org.wpilib.toolchain.*
 
 plugins {
     id 'cpp'
     id 'java'
     id 'google-test'
-    id 'edu.wpi.first.wpilib.repositories.WPILibRepositoriesPlugin' version '2025.0'
-    id 'edu.wpi.first.NativeUtils' version '2026.0.1'
-    id 'edu.wpi.first.GradleJni' version '1.1.0'
-    id 'edu.wpi.first.GradleVsCode' version '2.1.0'
+    alias(wpilib.plugins.wpilib.repositories)
+    id 'org.wpilib.NativeUtils'
+    alias(wpilib.plugins.wpilib.gradle.jni)
+    id 'org.wpilib.GradleVsCode'
 }
 
-// WPILib Version
-ext.wpilibVersion = "2026.+"
+// The WPILib version is set in gradle.properties. The versions of its dependencies come from the version catalog
+// that is published with it (see settings.gradle).
+ext {
+    avajeVersion = wpilib.versions.avaje.get()
+    ejmlVersion = wpilib.versions.ejml.get()
+    quickbufVersion = wpilib.versions.quickbuf.get()
+    opencvVersion = wpilib.versions.opencv.get()
+    mrcLibVersion = wpilib.versions.mrclib.get()
+}
 
 repositories {
     mavenCentral()
@@ -22,35 +29,32 @@ if (project.hasProperty('releaseMode')) {
     wpilibRepositories.addAllDevelopmentRepositories(project)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-var javaVersion = "17"
+var javaVersion = 25
 
 // Apply C++ configuration
 apply from: 'config.gradle'
 
 // Apply Java configuration
 dependencies {
-    implementation "edu.wpi.first.cscore:cscore-java:$wpilibVersion"
-    implementation "edu.wpi.first.cameraserver:cameraserver-java:$wpilibVersion"
-    implementation "edu.wpi.first.ntcore:ntcore-java:$wpilibVersion"
-    implementation "edu.wpi.first.wpilibj:wpilibj-java:$wpilibVersion"
-    implementation "edu.wpi.first.wpilibNewCommands:wpilibNewCommands-java:$wpilibVersion"
-    implementation "edu.wpi.first.wpiutil:wpiutil-java:$wpilibVersion"
-    implementation "edu.wpi.first.wpimath:wpimath-java:$wpilibVersion"
-    implementation "edu.wpi.first.wpiunits:wpiunits-java:$wpilibVersion"
-    implementation "edu.wpi.first.hal:hal-java:$wpilibVersion"
-    implementation "org.ejml:ejml-simple:0.44.0"
-    implementation "com.fasterxml.jackson.core:jackson-annotations:2.19.2"
-    implementation "com.fasterxml.jackson.core:jackson-core:2.19.2"
-    implementation "com.fasterxml.jackson.core:jackson-databind:2.19.2"
-    implementation 'edu.wpi.first.thirdparty.frc2025.opencv:opencv-java:4.10.0-2'
+    implementation "io.avaje:avaje-jsonb:$avajeVersion"
+    implementation "org.wpilib.cscore:cscore-java:$wpilibVersion"
+    implementation "org.wpilib.cameraserver:cameraserver-java:$wpilibVersion"
+    implementation "org.wpilib.ntcore:ntcore-java:$wpilibVersion"
+    implementation "org.wpilib.wpilibj:wpilibj-java:$wpilibVersion"
+    implementation "org.wpilib.commandsv2:commandsv2-java:$wpilibVersion"
+    implementation "org.wpilib.wpiutil:wpiutil-java:$wpilibVersion"
+    implementation "org.wpilib.wpimath:wpimath-java:$wpilibVersion"
+    implementation "org.wpilib.wpiunits:wpiunits-java:$wpilibVersion"
+    implementation "org.wpilib.datalog:datalog-java:$wpilibVersion"
+    implementation "org.wpilib.telemetry:telemetry-java:$wpilibVersion"
+    implementation "org.wpilib.tunables:tunables-java:$wpilibVersion"
+    implementation "org.wpilib.hal:hal-java:$wpilibVersion"
+    implementation "org.ejml:ejml-simple:$ejmlVersion"
+    implementation "org.wpilib.thirdparty.opencv:opencv-java:$opencvVersion"
 
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    testRuntimeOnly 'us.hebi.quickbuf:quickbuf-runtime:1.4'
+    testImplementation wpilib.junit.api
+    testRuntimeOnly wpilib.junit.launcher
+    testRuntimeOnly "us.hebi.quickbuf:quickbuf-runtime:$quickbufVersion"
 }
 
 // Set up java tests
@@ -63,13 +67,14 @@ test {
     }
 }
 
-if (project.hasProperty('onlylinuxathena') || project.hasProperty('onlylinuxarm32') || project.hasProperty('onlylinuxarm64') || project.hasProperty('onlywindowsarm64') || project.hasProperty('onlylinuxsystemcore')) {
+if (project.hasProperty('onlylinuxarm64') || project.hasProperty('onlywindowsarm64') || project.hasProperty('onlylinuxsystemcore')) {
     test.enabled = false
 }
 
 tasks.withType(JavaCompile) {
     options.compilerArgs.add '-XDstringConcat=inline'
     options.encoding = 'UTF-8'
+    options.release = javaVersion
 }
 
 // Setup Javadocs to link back to WPILib docs
@@ -170,9 +175,8 @@ model {
         ThunderLibDriver(JniNativeLibrarySpec) {
             enableCheckTask true
             javaCompileTasks << compileJava
-            jniCrossCompileOptions << JniCrossCompileOptions(nativeUtils.wpi.platforms.roborio)
+            jniCrossCompileOptions << JniCrossCompileOptions(nativeUtils.wpi.platforms.systemcore)
             // Leave these for future proofing
-            jniCrossCompileOptions << JniCrossCompileOptions(nativeUtils.wpi.platforms.linuxarm32)
             jniCrossCompileOptions << JniCrossCompileOptions(nativeUtils.wpi.platforms.linuxarm64)
             sources.cpp {
                 source {
@@ -237,7 +241,7 @@ model {
                 }
             }
 
-            nativeUtils.useRequiredLibrary(it, "wpilib_executable_shared", "googletest_static")
+            nativeUtils.useRequiredLibrary(it, "wpilib_shared", "catch2_static")
         }
 
         ThunderLibDriverTest {
@@ -255,7 +259,7 @@ model {
                 lib library: 'ThunderLibCore', linkage: 'shared'
             }
 
-            nativeUtils.useRequiredLibrary(it, "wpilib_executable_shared", "googletest_static")
+            nativeUtils.useRequiredLibrary(it, "wpilib_shared", "catch2_static")
         }
 
         ThunderLibCoreTest {
@@ -269,14 +273,13 @@ model {
                 }
             }
 
-            nativeUtils.useRequiredLibrary(it, "wpilib_executable_shared", "googletest_static")
+            nativeUtils.useRequiredLibrary(it, "wpilib_shared", "catch2_static")
         }
     }
 
     binaries {
         all {
             cppCompiler.define 'SPDLOG_COMPILED_LIB'
-            cppCompiler.define 'SPDLOG_FMT_EXTERNAL'
             cppCompiler.define 'SPDLOG_CLOCK_COARSE'
             cppCompiler.define 'SPDLOG_NO_THREAD_ID'
             cppCompiler.define 'SPDLOG_NO_ATOMIC_LEVELS'
@@ -296,6 +299,6 @@ model {
 apply from: 'publish.gradle'
 
 wrapper {
-    gradleVersion = '8.14.3'
+    gradleVersion = '9.4.1'
 }
 

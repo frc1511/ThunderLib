@@ -49,12 +49,12 @@ bool LoadThunderTrajectoryStateClass(JNIEnv* env) {
   // new ThunderTrajectoryState(
   //     double timeSeconds,
   //     Pose2d pose2d,
-  //     ChassisSpeeds chassisSpeeds,
+  //     ChassisVelocities chassisSpeeds,
   //     double linearVelocityMetersPerSecond,
   //     Rotation2d headingRotation2d)
   s_thunderTrajectoryStateConstructor =
       env->GetMethodID(s_thunderTrajectoryStateClass, "<init>",
-                       "(DL" WPIMATH_POSE2D_SIGNATURE ";L" WPIMATH_CHASSISSPEEDS_SIGNATURE
+                       "(DL" WPIMATH_POSE2D_SIGNATURE ";L" WPIMATH_CHASSISVELOCITIES_SIGNATURE
                        ";DL" WPIMATH_ROTATION2D_SIGNATURE ";)V");
   if (!s_thunderTrajectoryStateConstructor)
     return false;

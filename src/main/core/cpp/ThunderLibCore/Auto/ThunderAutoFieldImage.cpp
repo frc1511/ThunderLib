@@ -98,7 +98,7 @@ ThunderAutoFieldImage::ThunderAutoFieldImage(const std::filesystem::path& imageP
                                              Measurement2d size)
     : ThunderAutoFieldImage(imagePath, Rect{min, max}, size) {}
 
-ThunderAutoFieldImage::ThunderAutoFieldImage(const wpi::json& json,
+ThunderAutoFieldImage::ThunderAutoFieldImage(const nlohmann::json& json,
                                              const std::filesystem::path& projectDirectory)
     : ThunderAutoFieldImage() {
   fromJson(json, projectDirectory);
@@ -121,7 +121,8 @@ ThunderAutoBuiltinFieldImage ThunderAutoFieldImage::builtinImage() const {
   return std::get<ThunderAutoBuiltinFieldImage>(m_image);
 }
 
-void ThunderAutoFieldImage::fromJson(const wpi::json& json, const std::filesystem::path& projectDirectory) {
+void ThunderAutoFieldImage::fromJson(const nlohmann::json& json,
+                                     const std::filesystem::path& projectDirectory) {
   using enum ThunderAutoFieldImageType;
 
   size_t typeInt = json.at("img_type").get<size_t>();
@@ -148,8 +149,8 @@ void ThunderAutoFieldImage::fromJson(const wpi::json& json, const std::filesyste
     imageRect.max.y = json.at("max_y").get<double>();
 
     Measurement2d fieldSize;
-    fieldSize.x = units::meter_t(json.at("field_size_x").get<double>());
-    fieldSize.y = units::meter_t(json.at("field_size_y").get<double>());
+    fieldSize.x = wpi::units::meter_t(json.at("field_size_x").get<double>());
+    fieldSize.y = wpi::units::meter_t(json.at("field_size_y").get<double>());
 
     if (imageString.starts_with(kProjectDirPlaceholder)) {
       imageString.replace(0, strlen(kProjectDirPlaceholder), projectDirectory.string());
@@ -166,7 +167,8 @@ void ThunderAutoFieldImage::fromJson(const wpi::json& json, const std::filesyste
   }
 }
 
-void ThunderAutoFieldImage::toJson(const std::filesystem::path& projectDirectory, wpi::json& json) const {
+void ThunderAutoFieldImage::toJson(const std::filesystem::path& projectDirectory,
+                                   nlohmann::json& json) const {
   using enum ThunderAutoFieldImageType;
 
   std::string imageString;
@@ -188,7 +190,7 @@ void ThunderAutoFieldImage::toJson(const std::filesystem::path& projectDirectory
       ThunderLibCoreUnreachable("Invalid Field Image Type");
   }
 
-  json = wpi::json{
+  json = nlohmann::json{
       {"img_type", static_cast<size_t>(imageType)},
       {"img", imageString},
   };

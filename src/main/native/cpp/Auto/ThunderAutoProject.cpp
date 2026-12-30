@@ -1,6 +1,6 @@
 #include <ThunderLib/Auto/ThunderAutoProject.hpp>
 #include <ThunderLibDriver/Auto/ThunderAutoProject.hpp>
-#include <frc2/command/Commands.h>
+#include <wpi/commands2/Commands.hpp>
 
 namespace thunder {
 
@@ -36,12 +36,12 @@ std::string ThunderAutoProject::getName() const noexcept {
   return m_handle->getName();
 }
 
-void ThunderAutoProject::registerActionCommand(const std::string& actionName, frc2::CommandPtr command) {
-  registerActionCommand(actionName, std::shared_ptr<frc2::Command>(std::move(command).Unwrap()));
+void ThunderAutoProject::registerActionCommand(const std::string& actionName, wpi::cmd::CommandPtr command) {
+  registerActionCommand(actionName, std::shared_ptr<wpi::cmd::Command>(std::move(command).Unwrap()));
 }
 
 void ThunderAutoProject::registerActionCommand(const std::string& actionName,
-                                               std::shared_ptr<frc2::Command> command) {
+                                               std::shared_ptr<wpi::cmd::Command> command) {
   m_actionCommands[actionName] = std::move(command);
 }
 
@@ -53,11 +53,11 @@ bool ThunderAutoProject::hasAction(const std::string& actionName) const noexcept
   return m_handle->hasAction(actionName);
 }
 
-frc2::CommandPtr ThunderAutoProject::getActionCommand(const std::string& actionName) const noexcept {
+wpi::cmd::CommandPtr ThunderAutoProject::getActionCommand(const std::string& actionName) const noexcept {
   std::optional<core::ThunderAutoAction> actionOptional = m_handle->getAction(actionName);
 
   if (!actionOptional) {
-    return frc2::cmd::None();
+    return wpi::cmd::None();
   }
 
   const core::ThunderAutoAction& action = *actionOptional;
@@ -68,9 +68,9 @@ frc2::CommandPtr ThunderAutoProject::getActionCommand(const std::string& actionN
   if (actionType == COMMAND) {
     auto it = m_actionCommands.find(actionName);
     if (it != m_actionCommands.end()) {
-      std::shared_ptr<frc2::Command> sharedCommand = it->second;
+      std::shared_ptr<wpi::cmd::Command> sharedCommand = it->second;
 
-      frc2::FunctionalCommand functionalCommand(
+      wpi::cmd::FunctionalCommand functionalCommand(
           [sharedCommand]() { sharedCommand->Initialize(); }, [sharedCommand]() { sharedCommand->Execute(); },
           [sharedCommand](bool interrupted) { sharedCommand->End(interrupted); },
           [sharedCommand]() { return sharedCommand->IsFinished(); });
@@ -82,22 +82,22 @@ frc2::CommandPtr ThunderAutoProject::getActionCommand(const std::string& actionN
   } else if (actionType == SEQUENTIAL_ACTION_GROUP || actionType == CONCURRENT_ACTION_GROUP) {
     std::span<const std::string> groupActionNames = action.actionGroup();
 
-    std::vector<frc2::CommandPtr> groupActionCommands;
+    std::vector<wpi::cmd::CommandPtr> groupActionCommands;
     groupActionCommands.reserve(groupActionNames.size());
 
     for (const std::string& subActionName : groupActionNames) {
-      frc2::CommandPtr subActionCommand = getActionCommand(subActionName);  // Recursion, hell yeah!
+      wpi::cmd::CommandPtr subActionCommand = getActionCommand(subActionName);  // Recursion, hell yeah!
       groupActionCommands.push_back(std::move(subActionCommand));
     }
 
     if (actionType == SEQUENTIAL_ACTION_GROUP) {
-      return frc2::cmd::Sequence(std::move(groupActionCommands));
+      return wpi::cmd::Sequence(std::move(groupActionCommands));
     } else {
-      return frc2::cmd::Parallel(std::move(groupActionCommands));
+      return wpi::cmd::Parallel(std::move(groupActionCommands));
     }
   }
 
-  return frc2::cmd::None();
+  return wpi::cmd::None();
 }
 
 void ThunderAutoProject::registerBooleanCondition(const std::string& conditionName,

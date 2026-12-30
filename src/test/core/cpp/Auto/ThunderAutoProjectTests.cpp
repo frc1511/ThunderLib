@@ -3,8 +3,7 @@
 #include <ThunderLibCore/Auto/ThunderAutoProject.hpp>
 
 using namespace thunder::core;
-
-using ::testing::Contains;
+using Catch::Matchers::WithinAbs;
 
 #define DEFAULT_TOLERANCE 1e-6
 
@@ -134,44 +133,44 @@ static void CreateExampleProjectState(ThunderAutoProjectState& state) {
   }
 }
 
-TEST(ThunderAutoProjectTests, SerializeAndDeserialize) {
+TEST_CASE("ThunderAutoProjectTests.SerializeAndDeserialize", "[ThunderAutoProjectTests]") {
   ThunderAutoProjectState state;
   CreateExampleProjectState(state);
 
   std::vector<uint8_t> data;
 
-  ASSERT_NO_THROW(data = SerializeThunderAutoProjectStateForTransmission(state));
-  ASSERT_FALSE(data.empty());
+  REQUIRE_NOTHROW(data = SerializeThunderAutoProjectStateForTransmission(state));
+  REQUIRE_FALSE(data.empty());
 
   ThunderAutoProjectStateDataHashes stateHashes;
   ThunderAutoProjectState deserializedState;
 
-  ASSERT_NO_THROW(stateHashes = DeserializeThunderAutoProjectStateFromTransmission(data, deserializedState));
+  REQUIRE_NOTHROW(stateHashes = DeserializeThunderAutoProjectStateFromTransmission(data, deserializedState));
 
   // Compare states (they are not identical since only essential data is serialized)
   {
-    EXPECT_EQ(deserializedState.autoModes, state.autoModes);
-    EXPECT_EQ(deserializedState.actions, state.actions);
+    CHECK(deserializedState.autoModes == state.autoModes);
+    CHECK(deserializedState.actions == state.actions);
 
-    ASSERT_EQ(deserializedState.trajectories.size(), state.trajectories.size());
+    REQUIRE(deserializedState.trajectories.size() == state.trajectories.size());
     for (const auto& [trajectoryName, trajectory] : state.trajectories) {
-      ASSERT_TRUE(deserializedState.trajectories.contains(trajectoryName));
+      REQUIRE(deserializedState.trajectories.contains(trajectoryName));
       const ThunderAutoTrajectorySkeleton& deserializedTrajectory =
           deserializedState.trajectories.at(trajectoryName);
 
-      EXPECT_EQ(deserializedTrajectory.numPoints(), trajectory.numPoints());
+      CHECK(deserializedTrajectory.numPoints() == trajectory.numPoints());
 
       auto originalPointIt = trajectory.cbegin();
       auto deserializedPointIt = deserializedTrajectory.cbegin();
       for (; originalPointIt != trajectory.cend() && deserializedPointIt != deserializedTrajectory.cend();
            ++originalPointIt, ++deserializedPointIt) {
-        EXPECT_EQ(deserializedPointIt->position(), originalPointIt->position());
-        EXPECT_EQ(deserializedPointIt->headings(), originalPointIt->headings());
-        EXPECT_EQ(deserializedPointIt->headingWeights(), originalPointIt->headingWeights());
-        EXPECT_EQ(deserializedPointIt->maxVelocityOverride(), originalPointIt->maxVelocityOverride());
+        CHECK(deserializedPointIt->position() == originalPointIt->position());
+        CHECK(deserializedPointIt->headings() == originalPointIt->headings());
+        CHECK(deserializedPointIt->headingWeights() == originalPointIt->headingWeights());
+        CHECK(deserializedPointIt->maxVelocityOverride() == originalPointIt->maxVelocityOverride());
         if (deserializedPointIt->isStopped()) {
-          EXPECT_EQ(deserializedPointIt->stopRotation(), originalPointIt->stopRotation());
-          EXPECT_EQ(deserializedPointIt->stopAction(), originalPointIt->stopAction());
+          CHECK(deserializedPointIt->stopRotation() == originalPointIt->stopRotation());
+          CHECK(deserializedPointIt->stopAction() == originalPointIt->stopAction());
         }
         // Links are not serialized, so do not compare them.
       }
@@ -181,15 +180,15 @@ TEST(ThunderAutoProjectTests, SerializeAndDeserialize) {
   // Verify hashes
 
   for (const auto& [trajectoryName, _] : state.trajectories) {
-    EXPECT_TRUE(stateHashes.trajectoryHashes.contains(trajectoryName));
+    CHECK(stateHashes.trajectoryHashes.contains(trajectoryName));
   }
   for (const auto& [autoModeName, _] : state.autoModes) {
-    EXPECT_TRUE(stateHashes.autoModeHashes.contains(autoModeName));
+    CHECK(stateHashes.autoModeHashes.contains(autoModeName));
   }
-  EXPECT_NE(stateHashes.actionsHash, 0U);
+  CHECK(stateHashes.actionsHash != 0U);
 }
 
-TEST(ThunderAutoProjectTests, SaveAndLoad) {
+TEST_CASE("ThunderAutoProjectTests.SaveAndLoad", "[ThunderAutoProjectTests]") {
   const std::filesystem::path kTestOutputPath = GetTestOutputPath() / "ProjectTests_SaveAndLoad";
   std::filesystem::create_directory(kTestOutputPath);
 
@@ -206,78 +205,78 @@ TEST(ThunderAutoProjectTests, SaveAndLoad) {
   ThunderAutoProjectState state;
   CreateExampleProjectState(state);
 
-  ASSERT_NO_THROW(SaveThunderAutoProject(settings, state));
+  REQUIRE_NOTHROW(SaveThunderAutoProject(settings, state));
 
   ThunderAutoProjectVersion loadedVersion;
   std::unique_ptr<ThunderAutoProject> loadedProject;
-  ASSERT_NO_THROW(loadedProject = LoadThunderAutoProject(projectSavePath, &loadedVersion));
-  ASSERT_NE(loadedProject, nullptr);
+  REQUIRE_NOTHROW(loadedProject = LoadThunderAutoProject(projectSavePath, &loadedVersion));
+  REQUIRE(loadedProject != nullptr);
 
-  EXPECT_EQ(loadedVersion.major, THUNDERAUTO_PROJECT_VERSION_MAJOR);
-  EXPECT_EQ(loadedVersion.minor, THUNDERAUTO_PROJECT_VERSION_MINOR);
+  CHECK(loadedVersion.major == THUNDERAUTO_PROJECT_VERSION_MAJOR);
+  CHECK(loadedVersion.minor == THUNDERAUTO_PROJECT_VERSION_MINOR);
 
-  EXPECT_EQ(loadedProject->settings(), settings);
-  EXPECT_EQ(loadedProject->state(), state);
+  CHECK(loadedProject->settings() == settings);
+  CHECK(loadedProject->state() == state);
 }
 
 /**
  * Test loading a legacy ThunderAuto project file (2024+2025 format). Verify that ThunderLibCore reads and
  * converts all its data correctly.
  */
-TEST(ThunderAutoProjectTests, LoadPre2026Project) {
+TEST_CASE("ThunderAutoProjectTests.LoadPre2026Project", "[ThunderAutoProjectTests]") {
   std::filesystem::path projectPath = kTestResourcesPath / "ThunderAuto" / "Pre2026.thunderauto";
 
   std::unique_ptr<ThunderAutoProject> project;
-  ASSERT_NO_THROW(project = LoadThunderAutoProject(projectPath));
-  ASSERT_NE(project, nullptr);
+  REQUIRE_NOTHROW(project = LoadThunderAutoProject(projectPath));
+  REQUIRE(project != nullptr);
 
   //
   // Verify settings
   //
 
   ThunderAutoProjectSettings& settings = project->settings();
-  EXPECT_EQ(settings.projectPath, projectPath);
-  EXPECT_EQ(settings.directory, projectPath.parent_path());
-  EXPECT_EQ(settings.name, "Pre2026");
+  CHECK(settings.projectPath == projectPath);
+  CHECK(settings.directory == projectPath.parent_path());
+  CHECK(settings.name == "Pre2026");
 
   // Field Image
   {
     ThunderAutoFieldImage& fieldImage = settings.fieldImage;
-    ASSERT_EQ(fieldImage.type(), ThunderAutoFieldImageType::BUILTIN);
-    ASSERT_NO_THROW(fieldImage.builtinImage());
-    EXPECT_EQ(fieldImage.builtinImage(), ThunderAutoBuiltinFieldImage::FIELD_2025);
+    REQUIRE(fieldImage.type() == ThunderAutoFieldImageType::BUILTIN);
+    REQUIRE_NOTHROW(fieldImage.builtinImage());
+    CHECK(fieldImage.builtinImage() == ThunderAutoBuiltinFieldImage::FIELD_2025);
 
     Measurement2d fieldSize = fieldImage.fieldSize();
-    EXPECT_NEAR(fieldSize.x(), 17.548249, DEFAULT_TOLERANCE);
-    EXPECT_NEAR(fieldSize.y(), 8.077200, DEFAULT_TOLERANCE);
+    CHECK_THAT(fieldSize.x(), WithinAbs(17.548249, DEFAULT_TOLERANCE));
+    CHECK_THAT(fieldSize.y(), WithinAbs(8.077200, DEFAULT_TOLERANCE));
 
     Rect fieldBounds = fieldImage.imageFieldBounds();
-    EXPECT_NEAR(fieldBounds.min.x, 0.0795935557, DEFAULT_TOLERANCE);
-    EXPECT_NEAR(fieldBounds.min.y, 0.1139555361, DEFAULT_TOLERANCE);
-    EXPECT_NEAR(fieldBounds.max.x, 1.0 - 0.0795935557, DEFAULT_TOLERANCE);
-    EXPECT_NEAR(fieldBounds.max.y, 1.0 - 0.1139555361, DEFAULT_TOLERANCE);
+    CHECK_THAT(fieldBounds.min.x, WithinAbs(0.0795935557, DEFAULT_TOLERANCE));
+    CHECK_THAT(fieldBounds.min.y, WithinAbs(0.1139555361, DEFAULT_TOLERANCE));
+    CHECK_THAT(fieldBounds.max.x, WithinAbs(1.0 - 0.0795935557, DEFAULT_TOLERANCE));
+    CHECK_THAT(fieldBounds.max.y, WithinAbs(1.0 - 0.1139555361, DEFAULT_TOLERANCE));
   }
 
-  EXPECT_EQ(settings.driveController, DriveControllerType::HOLONOMIC);
+  CHECK(settings.driveController == DriveControllerType::HOLONOMIC);
 
   Measurement2d robotSize = settings.robotSize;
-  EXPECT_NEAR(robotSize.x(), 0.8, DEFAULT_TOLERANCE);
-  EXPECT_NEAR(robotSize.y(), 0.8, DEFAULT_TOLERANCE);
+  CHECK_THAT(robotSize.x(), WithinAbs(0.8, DEFAULT_TOLERANCE));
+  CHECK_THAT(robotSize.y(), WithinAbs(0.8, DEFAULT_TOLERANCE));
 
-  EXPECT_EQ(settings.autoSave, true);
-  EXPECT_EQ(settings.autoCSVExport, false);
+  CHECK(settings.autoSave == true);
+  CHECK(settings.autoCSVExport == false);
 
-  EXPECT_EQ(settings.csvExportProps.time, true);
-  EXPECT_EQ(settings.csvExportProps.position, true);
-  EXPECT_EQ(settings.csvExportProps.linearVelocity, true);
-  EXPECT_EQ(settings.csvExportProps.componentVelocities, false);
-  EXPECT_EQ(settings.csvExportProps.heading, false);
-  EXPECT_EQ(settings.csvExportProps.rotation, true);
-  EXPECT_EQ(settings.csvExportProps.angularVelocity, false);
-  EXPECT_EQ(settings.csvExportProps.actionsBitField, true);
-  EXPECT_EQ(settings.csvExportProps.distance, false);
-  EXPECT_EQ(settings.csvExportProps.curvature, false);
-  EXPECT_EQ(settings.csvExportProps.centripetalAcceleration, false);
+  CHECK(settings.csvExportProps.time == true);
+  CHECK(settings.csvExportProps.position == true);
+  CHECK(settings.csvExportProps.linearVelocity == true);
+  CHECK(settings.csvExportProps.componentVelocities == false);
+  CHECK(settings.csvExportProps.heading == false);
+  CHECK(settings.csvExportProps.rotation == true);
+  CHECK(settings.csvExportProps.angularVelocity == false);
+  CHECK(settings.csvExportProps.actionsBitField == true);
+  CHECK(settings.csvExportProps.distance == false);
+  CHECK(settings.csvExportProps.curvature == false);
+  CHECK(settings.csvExportProps.centripetalAcceleration == false);
 
   //
   // Verify state
@@ -288,33 +287,33 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
   // Trajectories
   {
     std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories = state.trajectories;
-    EXPECT_EQ(trajectories.size(), 2U);
+    CHECK(trajectories.size() == 2U);
 
     // Trajectory1
     {
-      ASSERT_TRUE(trajectories.contains("Trajectory1"));
+      REQUIRE(trajectories.contains("Trajectory1"));
       const ThunderAutoTrajectorySkeleton& trajectory = trajectories.at("Trajectory1");
 
-      ASSERT_EQ(trajectory.numPoints(), 3U);
+      REQUIRE(trajectory.numPoints() == 3U);
 
       ThunderAutoTrajectorySkeleton::const_iterator pointIt = trajectory.cbegin();
       // Point 1
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 7.57, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 7.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(7.57, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(7.0, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.outgoingAngle(), CanonicalAngle(180_deg));
+        CHECK(headings.outgoingAngle() == CanonicalAngle(180_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.outgoingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.outgoingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_FALSE(pointIt->isStopped());
+        CHECK_FALSE(pointIt->isStopped());
 
-        EXPECT_FALSE(pointIt->isLinked());
+        CHECK_FALSE(pointIt->isLinked());
 
-        EXPECT_FALSE(pointIt->isEditorLocked());
+        CHECK_FALSE(pointIt->isEditorLocked());
       }
 
       ++pointIt;
@@ -322,22 +321,22 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
       // Point 2
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 3.5, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 6.5, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(3.5, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(6.5, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.incomingAngle(), CanonicalAngle(25_deg));
-        EXPECT_EQ(headings.outgoingAngle(), CanonicalAngle(205_deg));
+        CHECK(headings.incomingAngle() == CanonicalAngle(25_deg));
+        CHECK(headings.outgoingAngle() == CanonicalAngle(205_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.incomingWeight(), 1.5, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(headingWeights.outgoingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.incomingWeight(), WithinAbs(1.5, DEFAULT_TOLERANCE));
+        CHECK_THAT(headingWeights.outgoingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_FALSE(pointIt->isStopped());
+        CHECK_FALSE(pointIt->isStopped());
 
-        EXPECT_FALSE(pointIt->isLinked());
+        CHECK_FALSE(pointIt->isLinked());
 
-        EXPECT_TRUE(pointIt->isEditorLocked());
+        CHECK(pointIt->isEditorLocked());
       }
 
       ++pointIt;
@@ -345,88 +344,88 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
       // Point 3
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 2.0, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 5.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(2.0, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(5.0, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.incomingAngle(), CanonicalAngle(60_deg));
+        CHECK(headings.incomingAngle() == CanonicalAngle(60_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.incomingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.incomingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_FALSE(pointIt->isStopped());
+        CHECK_FALSE(pointIt->isStopped());
 
-        EXPECT_TRUE(pointIt->isLinked());
-        EXPECT_EQ(pointIt->linkName(), "MyLink1");
+        CHECK(pointIt->isLinked());
+        CHECK(pointIt->linkName() == "MyLink1");
 
-        EXPECT_FALSE(pointIt->isEditorLocked());
+        CHECK_FALSE(pointIt->isEditorLocked());
       }
 
       // Actions
       {
-        EXPECT_FALSE(trajectory.hasStartAction());
+        CHECK_FALSE(trajectory.hasStartAction());
 
         const ThunderAutoPositionedTrajectoryItemList<ThunderAutoTrajectoryAction>& actions =
             trajectory.actions();
-        ASSERT_EQ(actions.size(), 1U);
+        REQUIRE(actions.size() == 1U);
 
         auto actionIt = actions.cbegin();
         {
-          EXPECT_NEAR(actionIt->first, 1.0, DEFAULT_TOLERANCE);  // position
+          CHECK_THAT(actionIt->first, WithinAbs(1.0, DEFAULT_TOLERANCE));  // position
 
           ThunderAutoTrajectoryAction action("Action1", false);
-          EXPECT_EQ(actionIt->second, action);  // action
+          CHECK(actionIt->second == action);  // action
         }
 
-        EXPECT_FALSE(trajectory.hasEndAction());
+        CHECK_FALSE(trajectory.hasEndAction());
       }
 
       // Rotations
       {
-        EXPECT_EQ(trajectory.startRotation(), CanonicalAngle(180_deg));
+        CHECK(trajectory.startRotation() == CanonicalAngle(180_deg));
 
         const ThunderAutoPositionedTrajectoryItemList<ThunderAutoTrajectoryRotation>& rotations =
             trajectory.rotations();
-        ASSERT_EQ(rotations.size(), 1U);
+        REQUIRE(rotations.size() == 1U);
 
         auto rotationIt = rotations.cbegin();
         {
-          EXPECT_NEAR(rotationIt->first, 0.65, DEFAULT_TOLERANCE);  // position
+          CHECK_THAT(rotationIt->first, WithinAbs(0.65, DEFAULT_TOLERANCE));  // position
 
           ThunderAutoTrajectoryRotation rotation(CanonicalAngle(90_deg), false);
-          EXPECT_EQ(rotationIt->second, rotation);  // angle
+          CHECK(rotationIt->second == rotation);  // angle
         }
 
-        EXPECT_EQ(trajectory.endRotation(), CanonicalAngle(0_deg));
+        CHECK(trajectory.endRotation() == CanonicalAngle(0_deg));
       }
     }
 
     // Trajectory2
     {
-      ASSERT_TRUE(trajectories.contains("Trajectory2"));
+      REQUIRE(trajectories.contains("Trajectory2"));
       const ThunderAutoTrajectorySkeleton& trajectory = trajectories.at("Trajectory2");
 
-      ASSERT_EQ(trajectory.numPoints(), 3U);
+      REQUIRE(trajectory.numPoints() == 3U);
 
       ThunderAutoTrajectorySkeleton::const_iterator pointIt = trajectory.cbegin();
       // Point 1
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 2.0, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 5.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(2.0, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(5.0, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.outgoingAngle(), CanonicalAngle(0_deg));
+        CHECK(headings.outgoingAngle() == CanonicalAngle(0_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.outgoingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.outgoingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_FALSE(pointIt->isStopped());
+        CHECK_FALSE(pointIt->isStopped());
 
-        EXPECT_TRUE(pointIt->isLinked());
-        EXPECT_EQ(pointIt->linkName(), "MyLink1");
+        CHECK(pointIt->isLinked());
+        CHECK(pointIt->linkName() == "MyLink1");
 
-        EXPECT_FALSE(pointIt->isEditorLocked());
+        CHECK_FALSE(pointIt->isEditorLocked());
       }
 
       ++pointIt;
@@ -434,23 +433,23 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
       // Point 2
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 3.0, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 1.5, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(3.0, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(1.5, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.incomingAngle(), CanonicalAngle(180_deg));
-        EXPECT_EQ(headings.outgoingAngle(), CanonicalAngle(45_deg));
+        CHECK(headings.incomingAngle() == CanonicalAngle(180_deg));
+        CHECK(headings.outgoingAngle() == CanonicalAngle(45_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.incomingWeight(), 1.0, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(headingWeights.outgoingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.incomingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
+        CHECK_THAT(headingWeights.outgoingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_TRUE(pointIt->isStopped());
-        EXPECT_EQ(pointIt->stopRotation(), CanonicalAngle(90_deg));
+        CHECK(pointIt->isStopped());
+        CHECK(pointIt->stopRotation() == CanonicalAngle(90_deg));
 
-        EXPECT_FALSE(pointIt->isLinked());
+        CHECK_FALSE(pointIt->isLinked());
 
-        EXPECT_FALSE(pointIt->isEditorLocked());
+        CHECK_FALSE(pointIt->isEditorLocked());
       }
 
       ++pointIt;
@@ -458,52 +457,52 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
       // Point 3
       {
         Point2d position = pointIt->position();
-        EXPECT_NEAR(position.x(), 6.0, DEFAULT_TOLERANCE);
-        EXPECT_NEAR(position.y(), 1.5, DEFAULT_TOLERANCE);
+        CHECK_THAT(position.x(), WithinAbs(6.0, DEFAULT_TOLERANCE));
+        CHECK_THAT(position.y(), WithinAbs(1.5, DEFAULT_TOLERANCE));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingAngles headings = pointIt->headings();
-        EXPECT_EQ(headings.incomingAngle(), CanonicalAngle(135_deg));
+        CHECK(headings.incomingAngle() == CanonicalAngle(135_deg));
 
         ThunderAutoTrajectorySkeletonWaypoint::HeadingWeights headingWeights = pointIt->headingWeights();
-        EXPECT_NEAR(headingWeights.incomingWeight(), 1.0, DEFAULT_TOLERANCE);
+        CHECK_THAT(headingWeights.incomingWeight(), WithinAbs(1.0, DEFAULT_TOLERANCE));
 
-        EXPECT_FALSE(pointIt->isStopped());
+        CHECK_FALSE(pointIt->isStopped());
 
-        EXPECT_FALSE(pointIt->isLinked());
+        CHECK_FALSE(pointIt->isLinked());
 
-        EXPECT_FALSE(pointIt->isEditorLocked());
+        CHECK_FALSE(pointIt->isEditorLocked());
       }
 
       // Actions
       {
-        EXPECT_FALSE(trajectory.hasStartAction());
+        CHECK_FALSE(trajectory.hasStartAction());
 
         const ThunderAutoPositionedTrajectoryItemList<ThunderAutoTrajectoryAction>& actions =
             trajectory.actions();
-        ASSERT_EQ(actions.size(), 2U);
+        REQUIRE(actions.size() == 2U);
 
         auto actionIt = actions.cbegin();
         {
-          EXPECT_NEAR(actionIt->first, 1.0, DEFAULT_TOLERANCE);  // position
+          CHECK_THAT(actionIt->first, WithinAbs(1.0, DEFAULT_TOLERANCE));  // position
 
           ThunderAutoTrajectoryAction action("Action1", false);
-          EXPECT_EQ(actionIt->second, action);  // action
+          CHECK(actionIt->second == action);  // action
         }
         ++actionIt;
         {
-          EXPECT_NEAR(actionIt->first, 1.0, DEFAULT_TOLERANCE);  // position
+          CHECK_THAT(actionIt->first, WithinAbs(1.0, DEFAULT_TOLERANCE));  // position
 
           ThunderAutoTrajectoryAction action("Action2", false);
-          EXPECT_EQ(actionIt->second, action);  // action
+          CHECK(actionIt->second == action);  // action
         }
 
-        EXPECT_TRUE(trajectory.hasEndAction());
-        EXPECT_EQ(trajectory.endAction(), "Action2");
+        CHECK(trajectory.hasEndAction());
+        CHECK(trajectory.endAction() == "Action2");
       }
 
       // Rotations
       {
-        EXPECT_EQ(trajectory.startRotation(), CanonicalAngle(0_deg));
+        CHECK(trajectory.startRotation() == CanonicalAngle(0_deg));
 
         const ThunderAutoPositionedTrajectoryItemList<ThunderAutoTrajectoryRotation>& rotations =
             trajectory.rotations();
@@ -511,22 +510,22 @@ TEST(ThunderAutoProjectTests, LoadPre2026Project) {
          * The waypoint rotation should not be converted to a rotation target because the waypoint is a "stop"
          * waypoint, so the new waypoint's stop rotation should be set instead.
          */
-        ASSERT_TRUE(rotations.empty());
+        REQUIRE(rotations.empty());
 
-        EXPECT_EQ(trajectory.endRotation(), CanonicalAngle(0_deg));
+        CHECK(trajectory.endRotation() == CanonicalAngle(0_deg));
       }
     }
   }
 
-  EXPECT_TRUE(state.autoModes.empty());  // Auto Modes shouldn't exist. They were added in 2026
+  CHECK(state.autoModes.empty());  // Auto Modes shouldn't exist. They were added in 2026
 
-  EXPECT_EQ(state.actions.size(), 2U);
-  EXPECT_TRUE(state.actions.contains("Action1"));
-  EXPECT_TRUE(state.actions.contains("Action2"));
+  CHECK(state.actions.size() == 2U);
+  CHECK(state.actions.contains("Action1"));
+  CHECK(state.actions.contains("Action2"));
 
-  EXPECT_EQ(state.waypointLinks.size(), 1U);
-  EXPECT_TRUE(state.waypointLinks.contains("MyLink1"));
+  CHECK(state.waypointLinks.size() == 1U);
+  CHECK(state.waypointLinks.contains("MyLink1"));
 
   //  ThunderAutoEditorState defaultEditorState;
-  //  EXPECT_EQ(state.editorState, defaultEditorState);
+  //  CHECK(state.editorState == defaultEditorState);
 }

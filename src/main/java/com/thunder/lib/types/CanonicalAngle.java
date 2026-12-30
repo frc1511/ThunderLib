@@ -1,12 +1,12 @@
 package com.thunder.lib.types;
 
-import static edu.wpi.first.units.Units.Radians;
+import static org.wpilib.units.Units.Radians;
 
 import java.util.Objects;
 
-import edu.wpi.first.math.MathSharedStore;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.units.measure.Angle;
+import org.wpilib.math.util.MathSharedStore;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.units.measure.Angle;
 
 /**
  * Represents an angle in the range of (-pi, pi].

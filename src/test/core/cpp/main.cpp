@@ -1,5 +1,6 @@
 #include <ThunderLibCoreTests/ThunderLibCoreTests.hpp>
-#include <fmt/format.h>
+#include <catch2/catch_session.hpp>
+#include <spdlog/fmt/fmt.h>
 #include <ctime>
 
 using namespace thunder::core;
@@ -41,6 +42,5 @@ int main(int argc, char** argv) {
 
   ThunderLibCoreLogger::Info("Starting ThunderLibCoreTests...");
 
-  ::testing::InitGoogleTest(&argc, argv);
-  return RUN_ALL_TESTS();
+  return Catch::Session().run(argc, argv);
 }

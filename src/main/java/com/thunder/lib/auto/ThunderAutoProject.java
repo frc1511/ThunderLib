@@ -12,8 +12,8 @@ import com.thunder.lib.jni.ThunderLibJNI;
 import com.thunder.lib.trajectory.FieldDimensions;
 import com.thunder.lib.trajectory.FieldSymmetry;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 /**
  * Represents a ThunderAuto project.
