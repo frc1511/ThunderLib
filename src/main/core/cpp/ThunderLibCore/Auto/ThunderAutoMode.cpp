@@ -324,21 +324,23 @@ ThunderAutoModeSwitchBranchStep& ThunderAutoModeSwitchBranchStep::operator=(
 ThunderAutoModeStepTrajectoryBehaviorTreeNode ThunderAutoModeSwitchBranchStep::getTrajectoryBehaviorTree(
     std::optional<wpi::math::Pose2d> previousStepEndPose,
     const std::map<std::string, ThunderAutoTrajectorySkeleton>& trajectories) const noexcept {
-  ThunderAutoModeStepTrajectoryBehaviorTreeNode defaultBranchBehaviorTree =
-      GetStepSequenceTrajectoryBehaviorTree(previousStepEndPose, defaultBranch, trajectories);
+  ThunderAutoModeStepTrajectoryBehaviorTreeNode combinedBehaviorTree;
+  combinedBehaviorTree.childrenVec.push_back(
+      GetStepSequenceTrajectoryBehaviorTree(previousStepEndPose, defaultBranch, trajectories));
 
-  ThunderAutoModeStepTrajectoryBehavior& defaultBranchBehavior = defaultBranchBehaviorTree.behavior;
+  ThunderAutoModeStepTrajectoryBehavior& defaultBranchBehavior =
+      combinedBehaviorTree.childrenVec.front().behavior;
   if (!defaultBranchBehavior.runsTrajectory) {
     defaultBranchBehavior.startPose = defaultBranchBehavior.endPose = previousStepEndPose;
   }
 
-  ThunderAutoModeStepTrajectoryBehaviorTreeNode combinedBehaviorTree;
   combinedBehaviorTree.behavior = defaultBranchBehavior;
-  combinedBehaviorTree.childrenVec.push_back(std::move(defaultBranchBehaviorTree));
   ThunderAutoModeStepTrajectoryBehavior& combinedBehavior = combinedBehaviorTree.behavior;
 
   std::optional<wpi::math::Pose2d> endPose = defaultBranchBehavior.endPose;
-  bool endPoseFound = endPose.has_value();
+  // The default branch can run trajectories without having a single end pose. That must not be replaced by
+  // the end pose of another branch.
+  bool endPoseFound = defaultBranchBehavior.runsTrajectory || endPose.has_value();
 
   for (const auto& [value, branch] : caseBranches) {
     combinedBehaviorTree.childrenMap[value] =

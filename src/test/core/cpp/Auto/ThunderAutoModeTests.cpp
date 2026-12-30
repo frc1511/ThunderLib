@@ -262,6 +262,82 @@ static void VerifyThunderAutoModeStepPath(const ThunderAutoModeStepPath& actual,
   CHECK(actual.stepIndex() == expected.stepIndex());
 }
 
+// Trajectories are named after where they start and end, in meters.
+static std::map<std::string, ThunderAutoTrajectorySkeleton> MakeSwitchBranchTrajectories() {
+  std::map<std::string, ThunderAutoTrajectorySkeleton> trajectories;
+  for (const auto& [name, start, end] : {std::tuple{"1-2", 1_m, 2_m}, {"1-3", 1_m, 3_m}, {"2-4", 2_m, 4_m}}) {
+    trajectories[name] = ThunderAutoTrajectorySkeleton(
+        {
+            ThunderAutoTrajectorySkeletonWaypoint{Point2d(start, 1_m), 0_deg, {}},
+            ThunderAutoTrajectorySkeletonWaypoint{Point2d(end, 1_m), 0_deg, {}},
+        },
+        0_deg, 0_deg);
+  }
+  return trajectories;
+}
+
+static std::unique_ptr<ThunderAutoModeTrajectoryStep> MakeTrajectoryStep(const std::string& trajectoryName) {
+  auto step = std::make_unique<ThunderAutoModeTrajectoryStep>();
+  step->trajectoryName = trajectoryName;
+  return step;
+}
+
+TEST_CASE("ThunderAutoModeTests.SwitchBranchWithMultipleEndPoses", "[ThunderAutoModeTests]") {
+  const auto trajectories = MakeSwitchBranchTrajectories();
+
+  // One branch of the switch ends at either 2 m or 3 m, and the other one always ends at 2 m.
+  auto multipleEndPosesStep = std::make_unique<ThunderAutoModeBoolBranchStep>();
+  multipleEndPosesStep->trueBranch.push_back(MakeTrajectoryStep("1-2"));
+  multipleEndPosesStep->elseBranch.push_back(MakeTrajectoryStep("1-3"));
+
+  auto switchStep = std::make_unique<ThunderAutoModeSwitchBranchStep>();
+  SECTION("In the default branch") {
+    switchStep->defaultBranch.push_back(std::move(multipleEndPosesStep));
+    switchStep->caseBranches[1].push_back(MakeTrajectoryStep("1-2"));
+  }
+  SECTION("In a case") {
+    switchStep->caseBranches[1].push_back(std::move(multipleEndPosesStep));
+    switchStep->defaultBranch.push_back(MakeTrajectoryStep("1-2"));
+  }
+  SECTION("In a case, with an empty default branch") {
+    switchStep->caseBranches[1].push_back(std::move(multipleEndPosesStep));
+    switchStep->caseBranches[2].push_back(MakeTrajectoryStep("1-2"));
+  }
+
+  ThunderAutoMode autoMode;
+  autoMode.steps.push_back(std::move(switchStep));
+
+  ThunderAutoModeStepTrajectoryBehavior behavior = autoMode.getTrajectoryBehavior(trajectories);
+  CHECK_FALSE(behavior.errorInfo);
+  CHECK_FALSE(behavior.endPose.has_value());
+
+  autoMode.steps.push_back(MakeTrajectoryStep("2-4"));
+
+  behavior = autoMode.getTrajectoryBehavior(trajectories);
+  CHECK(behavior.errorInfo.containsNonContinuousSequence);
+}
+
+TEST_CASE("ThunderAutoModeTests.SwitchBranchWithEmptyDefault", "[ThunderAutoModeTests]") {
+  const auto trajectories = MakeSwitchBranchTrajectories();
+
+  auto switchStep = std::make_unique<ThunderAutoModeSwitchBranchStep>();
+  switchStep->caseBranches[1].push_back(MakeTrajectoryStep("1-2"));
+
+  ThunderAutoMode autoMode;
+  autoMode.steps.push_back(std::move(switchStep));
+  autoMode.steps.push_back(MakeTrajectoryStep("2-4"));
+
+  const ThunderAutoModeStepTrajectoryBehaviorTreeNode tree = autoMode.getTrajectoryBehaviorTree(trajectories);
+  CHECK_FALSE(tree.behavior.errorInfo);
+
+  // The robot is assumed to already be where the case ends.
+  const ThunderAutoModeStepTrajectoryBehaviorTreeNode& switchNode = tree.childrenVec.at(0);
+  const auto casePose = switchNode.childrenMap.at(1).behavior.endPose;
+  REQUIRE(casePose.has_value());
+  CHECK(switchNode.behavior.endPose == casePose);
+  CHECK(switchNode.childrenVec.at(0).behavior.endPose == casePose);
+}
+
 TEST_CASE("ThunderAutoModeTests.CommonPathDepth", "[ThunderAutoModeTests]") {
   {
     const ThunderAutoModeStepPath path = ThunderAutoModeStepPath(2);
